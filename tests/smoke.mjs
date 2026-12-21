@@ -104,6 +104,52 @@ try { const sc = scnCalc().s; ok('scenarios ordered cons<=exp<=opt at 12 months'
 // alerts do not crash
 try { ok('alerts returns array', Array.isArray(alerts())) } catch (e) { ok('alerts', false, e.message) }
 `;
-try { vm.runInContext(script + '\n' + (tests + edge).replace(/\bok\(/g, '__ok('), Object.assign(sandbox, { __ok: ok })); } catch (e) { console.log('FAIL runtime ' + e.stack.split('\n').slice(0, 3).join(' | ')); fails++; }
+
+// ---- fuzz and invariants (round 3) ----
+const fuzz = `
+let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const A = S.accounts.filter(a => !a.arch);
+const kinds = ['exp','inc','tr','adj','ref'], cats = Object.keys(CATS);
+const base = S.accounts.reduce((s, a) => s + bal(a), 0); let delta = 0;
+for (let i = 0; i < 400; i++) {
+  const k = kinds[Math.floor(rnd() * 5)], a = A[Math.floor(rnd() * A.length)], b = A[Math.floor(rnd() * A.length)];
+  const d = new Date(2026, Math.floor(rnd() * 12), 1 + Math.floor(rnd() * 28)), date = iso(d), c = 1 + Math.floor(rnd() * 99999);
+  const t = { id: 'f' + i, date, type: k, cat: cats[Math.floor(rnd() * cats.length)], desc: 'd' + (i % 17), acc: a.id };
+  if (k === 'tr') { t.amt = -c; t.to = b.id } else { t.amt = (k === 'exp') ? -c : c; delta += t.amt }
+  S.tx.push(t);
+}
+const total = S.accounts.reduce((s, a) => s + bal(a), 0);
+ok('fuzz: net worth moves only by non-transfer bookings', total - base === delta, (total - base) + ' vs ' + delta);
+let naive = true; for (const a of S.accounts) { const n = a.bal0 + S.tx.reduce((s, t) => s + (t.acc === a.id ? t.amt : 0) + (t.type === 'tr' && t.to === a.id ? -t.amt : 0), 0); if (n !== bal(a)) naive = false }
+ok('fuzz: cached balances equal naive recomputation', naive);
+// every booking falls in exactly one period
+for (const pd of [1, 5, 19, 28]) { S.pd = pd; let bad = 0; for (const t of S.tx.slice(-400)) { let n = 0; for (let m = 0; m < 14; m++) { const k = new Date(2025, 11 + m, 1); const key = k.getFullYear() + '-' + pad(k.getMonth() + 1); const [a, b] = pRange(key); if (t.date >= a && t.date < b) n++ } if (n !== 1) bad++ } ok('fuzz: each booking in exactly one period (day ' + pd + ')', bad === 0, bad); }
+S.pd = 19; setPeriod();
+// periods are contiguous across year end
+ok('periods contiguous', pRange('2026-12')[1] === pRange('2027-01')[0]);
+// income and expenses ignore transfers and adjustments
+const pk = MONTH, I = inc(pk), E = exp(pk);
+ok('inc counts only inc', I === mtx(pk).filter(t => t.type === 'inc').reduce((s, t) => s + t.amt, 0));
+ok('exp is exp plus refunds only', E === mtx(pk).filter(t => t.type === 'exp' || t.type === 'ref').reduce((s, t) => s - t.amt, 0));
+// forecast and scenarios finite
+const F = forecast(); ok('forecast finite', [F.end, F.daily, F.varLeft, F.bills, F.incLeft, F.mo].every(Number.isFinite), JSON.stringify(F));
+try { const sc = scnCalc().s; ok('scenarios finite', ['cons','exp','opt'].every(k => [0, 3, 12, 60].every(n => Number.isFinite(sc[k].at(n))))) } catch (e) { ok('scenarios finite', false, e.message) }
+// statement dates never on weekends with fri rule and stay in month
+{ let bad = 0; for (let y = 2026; y <= 2028; y++) for (let m = 0; m < 12; m++) { const d = sd(y, m, { stmt: { day: 14, fri: true } }); const w = new Date(d).getUTCDay(); if (w === 0 || w === 6 || +d.slice(5, 7) !== m + 1) bad++ } ok('statement dates valid for 3 years', bad === 0, bad); }
+// bills on day 29 to 31 always give real dates
+{ let bad = 0; for (const day of [29, 30, 31]) for (let m = 0; m < 12; m++) { const keep = MONTH; MONTH = '2027-' + pad(m + 1); const d = occ(day); MONTH = keep; if (isNaN(new Date(d))) bad++; if (new Date(d).toISOString().slice(0, 10) !== d) bad++ } ok('occurrence dates are real calendar dates', bad === 0, bad); }
+// all screens still render without NaN after fuzz
+for (const v of ['home','tx','acc','bud','goals','more','fc']) { view = v; try { render(); const h = document.getElementById('app').innerHTML; ok('after fuzz no NaN on ' + v, !/NaN|undefined|Infinity/.test(h)) } catch (e) { ok('after fuzz render ' + v, false, e.message) } }
+// money formatting
+ok('fmt negative', fmt(-1) === '−CHF 0.01' && fmt(0) === 'CHF 0.00' && fmt(123456).includes("1") );
+
+// markup sanity: balanced tags, no duplicate ids, every used class has a style rule
+for (const v of ['home','tx','acc','bud','goals','more','fc']) { view = v; render(); const h = document.getElementById('app').innerHTML;
+  const o = (h.match(/<div[\\s>]/g) || []).length, c = (h.match(/<\\/div>/g) || []).length; ok('balanced div tags on ' + v, o === c, o + '/' + c);
+  const ids = [...h.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); ok('no duplicate ids on ' + v, ids.length === new Set(ids).size); }
+`;
+try { vm.runInContext(script + '\n' + (tests + edge + fuzz).replace(/\bok\(/g, '__ok('), Object.assign(sandbox, { __ok: ok })); } catch (e) { console.log('FAIL runtime ' + e.stack.split('\n').slice(0, 3).join(' | ')); fails++; }
+{ const css = html.match(/<style>([\s\S]*?)<\/style>/)[1]; const used = new Set(); for (const m of html.matchAll(/class=\\?"([^"\\]+)\\?"/g)) m[1].split(/\s+/).forEach(c => { if (/^[a-z][a-z0-9-]*$/.test(c)) used.add(c) });
+  const missing = [...used].filter(c => !new RegExp('[.]' + c + '(?![a-z0-9-])').test(css) && !['sec','on','l1','l2','pos','neg','sm','mute'].includes(c)); ok('every used CSS class has a rule', missing.length === 0, missing.join(',')); }
 console.log(fails ? `\n${fails} test(s) failed` : '\nAll tests passed');
 process.exit(fails ? 1 : 0);

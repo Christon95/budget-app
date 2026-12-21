@@ -101,6 +101,55 @@ table{table-layout:fixed;width:100%}td{overflow-wrap:anywhere}
 .btn{border-radius:14px}.btn:active,.chipb:active,nav button:active,.keys button:active{transform:scale(.97)}
 @media(hover:hover){.row[data-tx]:hover,.row[data-ad]:hover{background:var(--bg);border-radius:10px;cursor:pointer}.chipb:hover,.btn.sec:hover{border-color:var(--acc)}}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* design v2: calm, minimal */
+:root{--bg:#f6f6f2;--line:#e8ebe5;--hbg:#1f5c4a;--hink:#fff;--sh:0 1px 2px rgba(20,33,27,.04),0 6px 20px rgba(20,33,27,.04)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--hbg:#1c382f;--hink:#eef2ee}}
+:root[data-theme="dark"]{--hbg:#1c382f;--hink:#eef2ee}
+button{-webkit-tap-highlight-color:transparent}
+body{letter-spacing:-.005em}
+h1{font-size:12px;letter-spacing:.07em;text-transform:uppercase;font-weight:600;color:var(--mute);margin:22px 0 8px}
+#app>h1:first-child,#app>.row:first-child h1{margin-top:8px}
+.card{border-radius:20px;padding:clamp(16px,4vw,22px);border-color:var(--line);box-shadow:var(--sh)}
+.card>h2:first-child,.card>.row:first-child>h2{margin-bottom:6px}
+.big{font-weight:700;letter-spacing:-.03em}
+.row{padding:11px 0}
+.mute.sm,.sm.mute{font-size:12.5px}
+.ico{border-radius:12px;width:36px;height:36px}
+.bar{height:6px;border-radius:4px}.bar i{border-radius:4px}
+.full{grid-column:1/-1}
+/* hero */
+.hero{background:var(--hbg);color:var(--hink);border-radius:26px;padding:clamp(18px,5vw,28px);margin:6px 0 clamp(12px,2.4vw,18px)}
+.hero .lab{font-size:12px;letter-spacing:.07em;text-transform:uppercase;opacity:.75;font-weight:600}
+.hero .big{margin:8px 0 2px;color:var(--hink)}
+.hero .mute{color:var(--hink);opacity:.72}
+.hero-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+.chip2{background:rgba(255,255,255,.12);border-radius:14px;padding:9px 13px;min-width:0}
+.chip2 span{display:block;font-size:11.5px;opacity:.78}.chip2 b{display:block;font-size:15px;white-space:nowrap}
+.hero-foot svg{margin-left:auto;color:var(--hink);flex:none;opacity:.9}
+.hero .chipb{background:rgba(255,255,255,.14);border-color:transparent;color:var(--hink)}
+/* navigation */
+nav{background:color-mix(in srgb,var(--card) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top-color:var(--line)}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;font-weight:500;letter-spacing:.01em;transition:color .12s}
+nav button svg{width:22px;height:22px;max-width:none;flex:none;transition:transform .12s}
+nav button[aria-current=page]{color:var(--acc);font-weight:700}
+nav button[aria-current=page] svg{stroke-width:2.2;transform:translateY(-1px)}
+@media(min-width:760px){nav{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none;gap:10px}nav button{padding:10px 4px}}
+.fab{width:58px;height:58px;border-radius:29px;font-weight:300;box-shadow:0 10px 26px rgba(31,92,74,.38)}
+/* controls */
+select,input.f{border-color:transparent;border-radius:14px;padding:13px 14px}
+select:focus,input.f:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+.chips button,.tabs button{border-radius:999px;padding:8px 14px}
+.chipb{border-radius:999px;padding:7px 12px}
+.keys button{border:0;border-radius:16px;font-size:22px}
+.seg{border-radius:14px}.seg button{border-radius:11px}
+/* sheets and toast */
+.sheet{background:rgba(15,21,18,.5);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.sheet>div{border-radius:26px 26px 0 0;padding-top:10px}
+.sheet>div::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 14px}
+@media(min-width:760px){.sheet>div{border-radius:26px;padding-top:20px}.sheet>div::before{display:none}}
+#toast{border-radius:999px;padding:11px 18px;box-shadow:0 10px 28px rgba(0,0,0,.22);bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+#toast .chipb{background:transparent;color:inherit;border-color:rgba(128,128,128,.5);margin-left:10px}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 </head>
@@ -168,7 +217,7 @@ const pad=n=>String(n).padStart(2,'0');
 function pRange(k){const pd=S.pd||19,[y,m]=k.split('-').map(Number),n=new Date(y,m,1);return[k+'-'+pad(pd),n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(pd)]}
 function setPeriod(){const pd=S.pd||19;const d=new Date(today.getFullYear(),today.getMonth()-(today.getDate()<pd?1:0),1);MONTH=d.getFullYear()+'-'+pad(d.getMonth()+1);[PS,PE]=pRange(MONTH);PDAY=Math.round((new Date(TODAY)-new Date(PS))/864e5)+1;PLEN=Math.round((new Date(PE)-new Date(PS))/864e5)}
 function plabel(k){const[a,b]=pRange(k),e=new Date(b);e.setUTCDate(e.getUTCDate()-1);return fmtD(a).slice(0,6)+'–'+fmtD(e.toISOString().slice(0,10))}
-const occ=d=>{const pd=S.pd||19,[y,m]=MONTH.split('-').map(Number);if(d>=pd)return MONTH+'-'+pad(d);const n=new Date(y,m,1);return n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(d)};
+const occ=d=>{const pd=S.pd||19,[y,m]=MONTH.split('-').map(Number),t=d>=pd?new Date(y,m-1,1):new Date(y,m,1),dim=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(Math.min(d,dim))};
 const bdue=b=>occ(b.day);
 const mtx=m=>{const[a,b]=pRange(m);return S.tx.filter(t=>t.date>=a&&t.date<b)};
 const ordered=()=>{const o=S.order||[];return[...S.accounts].sort((a,b)=>{const i=o.indexOf(a.id),j=o.indexOf(b.id);return(i<0?999:i)-(j<0?999:j)})};
@@ -220,7 +269,7 @@ function txRow(t){const a=S.accounts.find(x=>x.id===t.acc),to=S.accounts.find(x=
 function allowance(){const b=Object.entries(S.budgets);if(!b.length)return null;const sp=byCat(MONTH),rem=b.reduce((s,[k,v])=>s+Math.max(0,v-(sp[k]||0)),0),days=Math.max(PLEN-PDAY+1,1);return{perDay:Math.round(rem/days),rem,days}}
 let _nw={k:'',v:[]};
 function nwSeries(){const k=S.tx.length+':'+(S.at||0)+':'+TODAY+':'+(S.pd||19);if(_nw.k===k)return _nw.v;const[y,m]=MONTH.split('-').map(Number),v=[];for(let i=11;i>=0;i--){const d=new Date(y,m-1-i,1),key=d.getFullYear()+'-'+pad(d.getMonth()+1),[,b]=pRange(key),e=new Date(b);e.setUTCDate(e.getUTCDate()-1);const ed=i===0?TODAY:e.toISOString().slice(0,10);v.push(S.accounts.reduce((s,ac)=>s+balAt(ac,ed),0))}_nw={k,v};return v}
-function spark(v){const w=120,h=36,mn=Math.min(...v),mx=Math.max(...v),X=i=>i/(v.length-1)*w,Y=x=>h-3-(x-mn)/(mx-mn||1)*(h-6);return`<svg viewBox="0 0 ${w} ${h}" width="120" height="36" role="img" aria-label="Vermögen der letzten 12 Perioden"><polyline fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${v.map((x,i)=>X(i).toFixed(1)+','+Y(x).toFixed(1)).join(' ')}"/></svg>`}
+function spark(v){const w=120,h=36,mn=Math.min(...v),mx=Math.max(...v),X=i=>i/(v.length-1)*w,Y=x=>h-3-(x-mn)/(mx-mn||1)*(h-6);return`<svg viewBox="0 0 ${w} ${h}" width="120" height="36" role="img" aria-label="Vermögen der letzten 12 Perioden"><polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${v.map((x,i)=>X(i).toFixed(1)+','+Y(x).toFixed(1)).join(' ')}"/></svg>`}
 function insights(){const out=[],cur=byCat(MONTH),[y,m]=MONTH.split('-').map(Number),d=new Date(y,m-2,1),pk=d.getFullYear()+'-'+pad(d.getMonth()+1),cut=addDays(pRange(pk)[0],PDAY),prev={};
  mtx(pk).filter(t=>t.type==='exp'&&t.date<cut).forEach(t=>prev[t.cat]=(prev[t.cat]||0)-t.amt);
  const ch=Object.keys(cur).map(k=>({k,a:cur[k],b:prev[k]||0})).filter(x=>x.a>=5000&&x.b>=5000);

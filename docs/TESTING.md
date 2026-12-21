@@ -8,6 +8,9 @@
 - credit card statement dates including the weekend rule
 - card checkout zeroes the card and keeps net worth
 - scenario order (conservative <= expected <= optimistic)
+- fuzz test: 400 random bookings keep balances, period assignment and forecasts consistent
+- markup checks: balanced tags, unique ids, every used CSS class has a style rule
+- edge cases: empty app, old backups, zero budgets, bills on day 29 to 31, injected HTML
 - alerts, manifest, icons, service worker registration, responsive CSS
 
 Manual checklist before a release: install on iPhone, Android, Mac and Windows; test offline mode (airplane mode) with adding a booking and a receipt; test layouts at 320, 375, 768, 1024 and 1440 px; export and re-import a backup.
