@@ -25,7 +25,10 @@ Open `index.html` through a web server, not via `file://`, so the service worker
 ## Deploy on GitHub Pages
 1. Create a repository, then push this folder to `main`.
 2. In the repository, open Settings, Pages, and set the source to **GitHub Actions**.
-3. The workflow `.github/workflows/pages.yml` publishes the site. Open the URL it prints (HTTPS is required for install and offline use).
+3. The workflow `.github/workflows/static.yml` publishes the site. Open the URL it prints (HTTPS is required for install and offline use).
+
+## Download a release
+Versioned ZIPs containing the app files are attached to [GitHub Releases](https://github.com/Christon95/budget-app/releases). To publish a new one, update the version in `package.json`, push a matching `vX.Y.Z` tag, and the release workflow runs the tests and creates the ZIP. Extract the ZIP and serve its contents over HTTP (for example, with `python3 -m http.server 8080`); open `http://localhost:8080` so the service worker can register.
 
 ## Install as an app
 - iPhone and iPad (Safari): Share, then Add to Home Screen

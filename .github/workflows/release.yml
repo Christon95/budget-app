@@ -1,0 +1,53 @@
+name: Create downloadable release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Test app
+        run: npm test
+
+      - name: Package app files
+        id: package
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          tag_version="${GITHUB_REF_NAME#v}"
+          if [[ "$tag_version" != "$version" ]]; then
+            echo "Tag version $tag_version does not match package.json version $version" >&2
+            exit 1
+          fi
+
+          archive="budget-tracker-${GITHUB_REF_NAME}.zip"
+          mkdir -p dist
+          git archive \
+            --format=zip \
+            --prefix="budget-tracker-${GITHUB_REF_NAME}/" \
+            --output="dist/${archive}" \
+            "$GITHUB_SHA" \
+            README.md index.html manifest.webmanifest sw.js icons
+          echo "archive=dist/${archive}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "${{ steps.package.outputs.archive }}" \
+            --title "Budget Tracker $GITHUB_REF_NAME" \
+            --generate-notes
