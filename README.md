@@ -8,7 +8,7 @@ A personal-finance app for Switzerland, with a German (`de-CH`) interface and CH
 
 The first launch contains fictional demo accounts and transactions so you can explore the screens. They are not your bank data. Edit or archive the sample accounts and remove sample bookings before entering real information. **Demo-Daten zurücksetzen** restores the sample dataset; it does not create an empty account, and it replaces current app data.
 
-1. In **Mehr → Konten verwalten**, create or edit accounts, enter each opening balance, and choose a main account. Account types include everyday accounts, cash, savings, investments, pension, property, credit cards and debt.
+1. In **Mehr → Konten verwalten**, create or edit accounts, enter each opening balance, and choose a main account. Set each account's group to **Zahlungskonto**, **Sparkonto** or **Weitere**, or keep **Automatisch** (everyday accounts, cash and cards are payment accounts; savings and reserves are savings accounts). Use **Sortieren** there to set the account order. Account types such as investments, pension, property, credit cards and debt remain separate from this display group.
 2. Tap **+** to add a booking. Choose expense, income or transfer; enter the amount, category, account and date. A transfer moves money between accounts without counting as income or spending.
 3. Add category limits in **Budgets** and targets in **Ziele** if you want to track spending or savings progress.
 4. Review the Home screen for available funds, upcoming payments, alerts, budget progress and forecasts. Estimates are not financial advice.
@@ -17,7 +17,7 @@ The first launch contains fictional demo accounts and transactions so you can ex
 
 - **Home:** available funds, total net worth, current-period income and spending, savings rate, category breakdown, upcoming payments, budgets, recent bookings and a forecast.
 - **Buchungen (bookings):** add, search, filter, edit, duplicate and delete transactions. The app suggests recent descriptions and remembers categories for descriptions used before. Receipts can be attached as photos or PDFs.
-- **Konten (accounts):** view balances and account activity; manage opening balances, account types, a main account and category-specific account choices. **Saldo abgleichen** records a correction to match a bank balance without treating it as income or expense.
+- **Konten (accounts):** view balances grouped into payment accounts, savings accounts and other account types; manage opening balances, account types, display groups, order, a main account and category-specific account choices. Minimal line icons identify common account and transaction categories. **Saldo abgleichen** records a correction to match a bank balance without treating it as income or expense.
 - **Budgets:** set spending limits by category for the current booking period. See usage, a projection and alerts at configurable thresholds.
 - **Ziele (goals):** set a savings target, amount saved, target date and planned monthly contribution. Contributions to a goal are tracked manually; they do not create account transfers.
 - **Credit cards and recurring payments:** configure each card's statement date. The default is the 14th (with an optional Friday-before rule); AMEX accounts default to the 26th. A statement checkout moves the balance to upcoming bills. Recurring payments are suggested from past bookings and can be managed in **Mehr**.
@@ -35,7 +35,7 @@ Choose one of the two import modes:
 - **Zusammenführen:** keep current data, add the CSV transactions, create missing accounts/categories, and skip exact transactions already present. You can safely re-import the same export without adding it again.
 - **Vorhandene Daten ersetzen:** replace the app's saved financial data and forecast settings with the import. Use this when moving from another app; export a JSON backup first if you need the current data.
 
-The CSV does not contain account types or opening balances. Newly created accounts therefore start as **Konto** with CHF 0.00. After import, go to **Mehr → Konten verwalten** to set account types and the main account, then use **Saldo abgleichen** to match each account to its current bank balance. Rows without an account are assigned to **Nicht zugeordnet (MoneyControl)**; expenses without a category are assigned to **Sonstiges**. The importer rejects unsupported currencies, invalid rows and incomplete transfers instead of partially importing the file.
+The CSV does not contain account types or opening balances. Newly created accounts therefore start as **Konto** with CHF 0.00. After import, go to **Mehr → Konten verwalten** to set account types, display groups and the main account, then use **Saldo abgleichen** to match each account to its current bank balance. Rows without an account are assigned to **Nicht zugeordnet (MoneyControl)**; expenses without a category are assigned to **Sonstiges**. The importer rejects unsupported currencies, invalid rows and incomplete transfers instead of partially importing the file.
 
 The existing **Buchungen als CSV exportieren** action exports transactions only (not accounts, budgets, goals or receipts). Its fields are separated by semicolons, use Swiss-style dates and decimal commas, and include a UTF-8 BOM for spreadsheet compatibility.
 

@@ -2,7 +2,7 @@
 
 | Area | Status | Notes |
 |---|---|---|
-| Accounts, account categories, sorting, detail page | Done | Create, edit, archive; main account; categories steer the account list in quick-add |
+| Accounts, account groups, sorting, detail page | Done | Create, edit, archive; payment/savings/other display groups; main account; reorder from settings; categories steer the account list in quick-add; minimal SVG icons |
 | Transactions, quick-add, date, edit, delete | Done | Numeric keypad, 3 taps typical |
 | Transfers | Done | Neutral for income, expenses and net worth. CHF only |
 | Categories | Done | 18 defaults, custom expense and income categories |

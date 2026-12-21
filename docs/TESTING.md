@@ -11,6 +11,7 @@
 - fuzz test: 400 random bookings keep balances, period assignment and forecasts consistent
 - markup checks: balanced tags, unique ids, every used CSS class has a style rule
 - edge cases: empty app, old backups, zero budgets, bills on day 29 to 31, injected HTML
+- account groups: automatic defaults, user overrides, separated overview groups, settings, sorting and SVG icons
 - MoneyControl CSV import: quoted fields, date/amount parsing, missing-value defaults, account/category creation, duplicate-safe merge and replace
 - alerts, manifest, icons, service worker registration, responsive CSS
 

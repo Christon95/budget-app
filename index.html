@@ -25,6 +25,7 @@ h2{font-size:15px;font-weight:600;margin:0 0 10px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}
 .ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.ico svg{width:18px;height:18px;max-width:none}
 .l{display:flex;align-items:center;gap:10px;min-width:0}.l div{min-width:0}.l b,.l span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pos{color:var(--ok)}.neg{color:var(--bad)}
 .bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;border-radius:6px}
@@ -163,6 +164,8 @@ const CATS={Lebensmittel:'#2f7d5b',Essen:'#c9822b',Haushalt:'#8a6d3b',Wohnen:'#1
 const BASE_CATS={...CATS};
 const INC=['Gehalt','Geschenke','Sonstiges'],incs=()=>[...INC,...(S.incCats||[])],expc=()=>Object.keys(CATS).filter(k=>!['Gehalt','Rückerstattung',...(S.incCats||[])].includes(k));
 const SAVE=['Sparen','Rücklage','Vorsorge','Invest','Immobilie','Hypothek'],SPEND=['Konto','Bargeld','Kreditkarte'],PAL=['#c2410c','#0e7490','#6d28d9','#be185d','#4d7c0f','#a16207','#0369a1','#9f1239'];
+const ACCOUNT_GROUPS=['Zahlungskonto','Sparkonto','Weitere'];
+const accountGroup=a=>ACCOUNT_GROUPS.includes(a.group)?a.group:['Sparen','Rücklage'].includes(a.type)?'Sparkonto':['Konto','Bargeld','Kreditkarte'].includes(a.type)?'Zahlungskonto':'Weitere';
 const fmt=c=>{const n=Math.abs(c)/100;return(c<0?'−':'')+'CHF '+n.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const fmtD=s=>s.slice(8)+'.'+s.slice(5,7)+'.'+s.slice(0,4);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -233,7 +236,33 @@ const exp=m=>mtx(m).filter(t=>t.type==='exp'||t.type==='ref').reduce((s,t)=>s-t.
 const byCat=m=>{const o={};mtx(m).filter(t=>t.type==='exp').forEach(t=>o[t.cat]=(o[t.cat]||0)-t.amt);return o};
 const cash=()=>opNet();
 const toast=(m,u)=>{const t=document.getElementById('toast');t.textContent=m;if(u){const b=document.createElement('button');b.className='chipb';b.style.marginLeft='10px';b.textContent='Rückgängig';b.onclick=()=>{t.hidden=true;u()};t.appendChild(b)}t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,u?6000:2200)};
-const ico=(c,t)=>`<span class="ico" style="background:${(CATS[c]||'#7d8791')}22;color:${CATS[c]||'#7d8791'}">${(t||c||'•').slice(0,2)}</span>`;
+const ICON_PATHS={
+ bank:'<path d="M3 10h18M5 10v9M9 10v9M15 10v9M19 10v9M3 20h18M12 3 3 8h18z"/>',
+ cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9h.01M18 15h.01"/>',
+ card:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
+ piggy:'<path d="M5 11a7 7 0 0 1 13-1h2v5h-2l-2 3h-3v-2h-4v2H7v-3a6 6 0 0 1-2-4Z"/><path d="M8 8 7 6M16 7l1-2M14 11h.01"/>',
+ safe:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8v8H8zM17 11h.01M7 20v1M17 20v1"/>',
+ chart:'<path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-6"/>',
+ shield:'<path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/>',
+ home:'<path d="m3 11 9-8 9 8M5 10v10h14V10M9 20v-6h6v6"/>',
+ key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 2 2-2 2 2 2-3 3-2-2-3 3"/>',
+ wallet:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 9h18M16 14h2"/>',
+ receipt:'<path d="M6 3 8 5l2-2 2 2 2-2 2 2 2-2v18l-2-2-2 2-2-2-2 2-2-2-2 2zM9 9h6M9 13h6"/>',
+ transfer:'<path d="M4 8h15l-4-4M20 16H5l4 4"/>',
+ food:'<path d="M6 3v6M9 3v6M6 6h3M7.5 9v12M16 3v18M16 3c4 3 4 6 0 8"/>',
+ transport:'<path d="m5 11 2-5h10l2 5M4 11h16v7H4zM7 18v2M17 18v2M7 14h.01M17 14h.01"/>',
+ health:'<path d="M12 4v16M4 12h16"/>',
+ shopping:'<path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/>',
+ leisure:'<path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7zM19 16v5M16.5 18.5h5"/>',
+ plane:'<path d="m3 11 18-7-7 18-3-8zM11 14l5-5"/>',
+ music:'<path d="M9 18V5l11-2v13M9 8l11-2"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+ gift:'<path d="M4 10h16v11H4zM3 7h18v3H3zM12 7c-5 0-6-4-3-4 2 0 3 4 3 4Zm0 0c5 0 6-4 3-4-2 0-3 4-3 4ZM12 10v11"/>',
+ refund:'<path d="M9 14 4 9l5-5M4 9h9a7 7 0 0 1 7 7v4"/>',
+ dot:'<circle cx="12" cy="12" r="7"/>'
+};
+const ACCOUNT_ICONS={Konto:'bank',Bargeld:'cash',Kreditkarte:'card',Sparen:'piggy',Rücklage:'safe',Invest:'chart',Vorsorge:'shield',Immobilie:'home',Hypothek:'key',Rechnung:'receipt',Darlehen:'receipt','⇄':'transfer',KK:'card'};
+const CATEGORY_ICONS={Lebensmittel:'food',Essen:'food',Wohnen:'home',Transport:'transport',Auto:'transport',Versicherung:'shield',Krankenkasse:'health',Gesundheit:'health',Kinder:'leisure',Shopping:'shopping',Freizeit:'leisure',Reisen:'plane',Abos:'music',Steuern:'receipt',Geschenke:'gift',Hochzeit:'gift',Gehalt:'wallet',Rückerstattung:'refund'};
+const ico=(c,t)=>{const key=(t?ACCOUNT_ICONS[t]:CATEGORY_ICONS[c])||'dot',color=t?'#527b6b':(CATS[c]||'#7d8791');return`<span class="ico" style="background:${color}22;color:${color}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[key]}</svg></span>`};
 const pcol=p=>p>=100?'var(--bad)':p>=75?'var(--warn)':'var(--ok)';
 const norm=s=>s.toLowerCase().replace(/[0-9.,]/g,'').trim();
 function detect(){S.dismissed=S.dismissed||[];const from=iso(new Date(today.getFullYear(),today.getMonth()-6,1)),cur=TODAY.slice(0,7),g={};
@@ -242,9 +271,11 @@ function detect(){S.dismissed=S.dismissed||[];const from=iso(new Date(today.getF
   const v=Object.values(o.ms);if(v.length<4||o.n>v.length*3)return;const med=[...v].sort((a,b)=>a-b)[Math.floor(v.length/2)];if(med<500||v.some(x=>Math.abs(x-med)>med*.2))return;
   const d=[...o.days].sort((a,b)=>a-b);out.push({key:k,name:o.name,amt:med,cat:o.cat,day:d[Math.floor(d.length/2)],n:v.length})});return out}
 const cardsCard=()=>{const C=S.accounts.filter(a=>isCard(a)&&!a.arch);return C.length?`<div class="card span2"><h2>Kreditkarten</h2>${C.map(a=>{const o=Math.max(0,-bal(a));return`<div class="row"><div><b>${a.name}</b><span class="mute sm" style="display:block">Abrechnung am ${fmtD(nextStmt(a))}</span></div><span><b>${fmt(o)}</b> <button class="chipb" data-co="${a.id}" ${o>0?'':'disabled'}>Abrechnen</button></span></div>`}).join('')}<div class="mute sm" style="margin-top:6px">Mit "Abrechnen" wird der offene Betrag der Karte auf null gestellt und als Rechnung unter Anstehende Zahlungen gebucht.</div></div>`:''};
-function mgSort(){const L=ordered().filter(a=>!a.arch);S.order=L.map(a=>a.id);sheet(`<h2>Reihenfolge der Konten</h2>${L.map((a,i)=>`<div class="row"><b>${a.name}</b><span><button class="chipb" data-up="${i}" aria-label="Nach oben" ${i?'':'disabled'}>▲</button> <button class="chipb" data-dn="${i}" aria-label="Nach unten" ${i<L.length-1?'':'disabled'}>▼</button></span></div>`).join('')}<button class="btn" id="cl" style="margin-top:10px">Fertig</button>`);
- const m=document.getElementById('modal');m.querySelector('#cl').onclick=()=>{save();close();render()};
- const mv=(i,d)=>{const o=S.order,x=o[i];o[i]=o[i+d];o[i+d]=x;mgSort()};m.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>mv(+b.dataset.up,-1));m.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>mv(+b.dataset.dn,1))}
+function mgSort(done){let order=ordered().filter(a=>!a.arch).map(a=>a.id);
+ const draw=()=>{sheet(`<h2>Reihenfolge der Konten</h2>${order.map((id,i)=>{const a=S.accounts.find(x=>x.id===id);return`<div class="row"><b>${esc(a.name)}</b><span><button class="chipb" data-up="${i}" aria-label="${esc(a.name)} nach oben" ${i?'':'disabled'}>▲</button> <button class="chipb" data-dn="${i}" aria-label="${esc(a.name)} nach unten" ${i<order.length-1?'':'disabled'}>▼</button></span></div>`}).join('')}<button class="btn" id="cl" style="margin-top:10px">Fertig</button>`);
+ const m=document.getElementById('modal');m.querySelector('#cl').onclick=()=>{S.order=order;save();close();if(done)done();else render()};
+ const mv=(i,d)=>{[order[i],order[i+d]]=[order[i+d],order[i]];draw()};m.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>mv(+b.dataset.up,-1));m.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>mv(+b.dataset.dn,1))};
+ draw()}
 function checkout(id,cut){const a=S.accounts.find(x=>x.id===id);cut=cut||lastStmt(a);const x=Math.max(0,-balAt(a,cut)),[y,mo,d]=cut.split('-').map(Number),due=iso(new Date(y,mo,d));
  sheet(`<h2>${a.name} abrechnen</h2><div class="mute sm">Stichtag (Buchungen bis und mit diesem Tag)</div><input class="f" id="cd" type="date" value="${cut}"><div class="big" style="font-size:30px;margin:6px 0">${fmt(x)}</div><div class="mute sm" style="margin-bottom:8px">wird auf null gestellt und als Rechnung gebucht. Buchungen nach dem Stichtag bleiben auf der Karte.</div><div class="mute sm">Fällig am</div><input class="f" id="dd" type="date" value="${due}"><button class="btn" id="ok">Abrechnen</button><button class="btn sec" id="cl">Abbrechen</button>`);
  const m=document.getElementById('modal');m.querySelector('#cd').onchange=e=>{if(e.target.value)checkout(id,e.target.value)};m.querySelector('#cl').onclick=close;
@@ -500,7 +531,7 @@ function editScn(){const N={cons:'Konservativ',exp:'Erwartet',opt:'Optimistisch'
  sheet(`<h2>Annahmen der Szenarien</h2>${Object.keys(N).map(k=>`<div class="mute sm" style="margin-top:8px"><b>${N[k]}</b></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><input class="f" id="i-${k}" inputmode="decimal" value="${S.scn[k].inc}" aria-label="Einnahmen Prozent"><input class="f" id="e-${k}" inputmode="decimal" value="${S.scn[k].exp}" aria-label="Ausgaben Prozent"><input class="f" id="x-${k}" inputmode="decimal" value="${S.scn[k].extra}" aria-label="Einmalige Kosten CHF pro Jahr"></div>`).join('')}<div class="mute sm">Reihenfolge: Einnahmen in %, Ausgaben in %, ungeplante Kosten in CHF pro Jahr.</div><button class="btn" id="ss" style="margin-top:10px">Speichern</button><button class="btn sec" id="sc">Abbrechen</button>`);
  const m=document.getElementById('modal'),v=id=>parseFloat((m.querySelector(id).value||'0').replace(',','.'))||0;m.querySelector('#sc').onclick=close;
  m.querySelector('#ss').onclick=()=>{Object.keys(N).forEach(k=>{S.scn[k]={inc:v('#i-'+k),exp:v('#e-'+k),extra:Math.max(0,v('#x-'+k))}});save();close();render();toast('Annahmen gespeichert')}}
-function accts(){const grp=[['Konten & Bargeld',a=>['Konto','Bargeld'].includes(a.type)],['Sparen & Rücklagen',a=>['Sparen','Rücklage'].includes(a.type)],['Anlagen & Vorsorge',a=>['Invest','Vorsorge'].includes(a.type)],['Immobilien',a=>a.type==='Immobilie'],['Kreditkarten & Schulden',a=>liab(a)],['Weitere',a=>true]];
+function accts(){const grp=[['Zahlungskonten',a=>accountGroup(a)==='Zahlungskonto'],['Sparkonten',a=>accountGroup(a)==='Sparkonto'],['Anlagen & Vorsorge',a=>accountGroup(a)==='Weitere'&&['Invest','Vorsorge'].includes(a.type)],['Immobilien',a=>accountGroup(a)==='Weitere'&&a.type==='Immobilie'],['Kreditkarten & Schulden',a=>accountGroup(a)==='Weitere'&&liab(a)],['Weitere Konten',a=>accountGroup(a)==='Weitere']];
  const used=new Set(),tot=S.accounts.reduce((s,a)=>s+bal(a),0);
  return`<div class="row" style="border:0;padding:0"><h1>Alle Konten</h1><button class="chipb" data-mg="acc">Verwalten</button></div><div class="big">${fmt(tot)}</div><div class="mute sm" style="margin-bottom:12px">Nettovermögen über ${S.accounts.length} Konten</div><div class="grid">${grp.map(([n,f])=>{const L=ordered().filter(a=>!a.arch&&!(a.sys&&!bal(a))&&!used.has(a.id)&&f(a));L.forEach(a=>used.add(a.id));if(!L.length)return'';return`<div class="card"><div class="row" style="border:0;padding:0 0 4px"><h2 style="margin:0">${n}</h2><b>${fmt(L.reduce((s,a)=>s+bal(a),0))}</b></div>${L.map(a=>{const m=mtx(MONTH).filter(t=>t.acc===a.id),i=m.filter(t=>t.type==='inc').reduce((s,t)=>s+t.amt,0),e=m.filter(t=>t.type==='exp').reduce((s,t)=>s-t.amt,0);return`<div class="row" data-ad="${a.id}" style="cursor:pointer"><div class="l">${ico('',a.type)}<div><b>${a.name}</b><span class="mute sm">${a.type}${i||e?' · Monat +'+fmt(i)+' / −'+fmt(e):''}</span></div></div><b class="${liab(a)?'neg':''}">${fmt(bal(a))}</b></div>`}).join('')}</div>`}).join('')}</div>`}
 async function instInit(){try{const d=await window.claude.use('desktop'),e=document.getElementById('inst');if(!d||!d.install||!e)return;const st=await d.install.state();
@@ -520,14 +551,15 @@ function accFor(cat,type){const A=S.accounts.filter(a=>!a.arch&&!['Immobilie','H
  const has=a=>a.cats&&a.cats.length;return A.filter(a=>has(a)?a.cats.includes(cat):SPEND.includes(a.type)).sort((x,y)=>(y.id===S.main)-(x.id===S.main))}
 function editAcc(src){const n=!src;let a=src?{...src,cats:[...(src.cats||[])]}:{id:'a'+uid(),name:'',type:'Konto',bal0:0,cats:[]};
  const types=[...new Set(['Konto','Bargeld','Kreditkarte','Sparen','Rücklage','Invest','Vorsorge','Immobilie','Hypothek','Weitere',...S.accounts.map(x=>x.type)])];let mainF=S.main===a.id,archF=!!a.arch;
- const draw=()=>{sheet(`<h2>${n?'Neues Konto':'Konto bearbeiten'}</h2><input class="f" id="an" placeholder="Name" value="${a.name}"><select id="at">${types.map(t=>`<option ${t===a.type?'selected':''}>${t}</option>`).join('')}<option value="__new">Neue Kontokategorie …</option></select>
+ const draw=()=>{sheet(`<h2>${n?'Neues Konto':'Konto bearbeiten'}</h2><input class="f" id="an" placeholder="Name" value="${a.name}"><select class="f" id="at">${types.map(t=>`<option ${t===a.type?'selected':''}>${t}</option>`).join('')}<option value="__new">Neue Kontokategorie …</option></select>
+ <label class="mute sm" for="ag" style="display:block">Kontogruppe</label><div class="mute sm" style="margin-bottom:6px">Für die Kontenübersicht. Automatisch: Konto, Bargeld und Kreditkarte als Zahlungskonto; Sparen und Rücklage als Sparkonto.</div><select class="f" id="ag"><option value="auto" ${ACCOUNT_GROUPS.includes(a.group)?'':'selected'}>Automatisch (${accountGroup(a)})</option>${ACCOUNT_GROUPS.map(g=>`<option value="${g}" ${a.group===g?'selected':''}>${g}</option>`).join('')}</select>
  <input class="f" id="ab" inputmode="decimal" placeholder="Anfangssaldo in CHF" value="${a.bal0/100}">
  ${a.type==='Kreditkarte'?`<div class="mute sm" style="margin-bottom:6px">Abrechnungstag der Karte</div><input class="f" id="sd" type="number" min="1" max="28" value="${(a.stmt||{day:14}).day}"><div class="chips"><button id="sf" class="${(a.stmt||{}).fri?'on':''}">Wochenende: Freitag davor</button></div>`:''}
  <div class="mute sm" style="margin-bottom:6px">Bei diesen Kategorien erscheint das Konto beim Erfassen einer Ausgabe. Leer: Standard nach Kontokategorie.</div>
  <div class="chips">${expc().map(c=>`<button data-c="${c}" class="${a.cats.includes(c)?'on':''}">${c}</button>`).join('')}</div>
  <div class="chips"><button id="am" class="${mainF?'on':''}">Hauptkonto</button><button id="aa" class="${archF?'on':''}">Archiviert</button></div>
  <button class="btn" id="as">Speichern</button><button class="btn sec" id="ac">Abbrechen</button>`);
- const m=document.getElementById('modal'),sv=()=>{a.name=m.querySelector('#an').value;a.type=m.querySelector('#at').value;a.bal0=Math.round(parseFloat(m.querySelector('#ab').value.replace(',','.')||'0')*100)||0;const sdi=m.querySelector('#sd');if(sdi)a.stmt={day:Math.min(28,Math.max(1,+sdi.value||14)),fri:!!(a.stmt&&a.stmt.fri)}};
+ const m=document.getElementById('modal'),sv=()=>{a.name=m.querySelector('#an').value;a.type=m.querySelector('#at').value;const ag=m.querySelector('#ag').value;if(ag==='auto')delete a.group;else a.group=ag;a.bal0=Math.round(parseFloat(m.querySelector('#ab').value.replace(',','.')||'0')*100)||0;const sdi=m.querySelector('#sd');if(sdi)a.stmt={day:Math.min(28,Math.max(1,+sdi.value||14)),fri:!!(a.stmt&&a.stmt.fri)}};
  m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{sv();const c=b.dataset.c;a.cats=a.cats.includes(c)?a.cats.filter(x=>x!==c):[...a.cats,c];draw()});
  m.querySelector('#at').onchange=e=>{const prev=a.type;if(e.target.value==='__new'){const v=(prompt('Name der neuen Kontokategorie')||'').trim().replace(/[<>&"]/g,'');sv();a.type=v||prev;if(v)types.push(v)}else sv();draw()};
  m.querySelector('#am').onclick=()=>{sv();mainF=!mainF;draw()};m.querySelector('#aa').onclick=()=>{sv();archF=!archF;draw()};
@@ -537,9 +569,9 @@ function editAcc(src){const n=!src;let a=src?{...src,cats:[...(src.cats||[])]}:{
   if(S.accounts.some(x=>x.name===a.name&&x.id!==a.id)){toast('Dieses Konto gibt es schon');return}
   a.arch=archF;if(n)S.accounts.push(a);else Object.assign(src,a);if(mainF)S.main=a.id;else if(S.main===a.id)S.main=null;
   ensure();save();close();render();toast(n?'Konto hinzugefügt':'Konto gespeichert')}};draw()}
-function mgAcc(){sheet(`<h2>Konten</h2>${S.accounts.map(a=>`<div class="row" data-ea="${a.id}"><div><b>${a.name}${a.id===S.main?' ★':''}</b><span class="mute sm" style="display:block">${a.type}${a.arch?' · archiviert':''}</span></div><b>${fmt(bal(a))}</b></div>`).join('')}<button class="btn" id="na" style="margin-top:10px">Neues Konto</button><button class="btn sec" id="cl">Schliessen</button>`);
- const m=document.getElementById('modal');m.querySelectorAll('[data-ea]').forEach(r=>r.onclick=()=>editAcc(S.accounts.find(a=>a.id===r.dataset.ea)));m.querySelector('#na').onclick=()=>editAcc();m.querySelector('#cl').onclick=close}
-function mgCat(){const inc=S.incCats||[];sheet(`<h2>Kategorien</h2>${Object.keys(CATS).map(c=>`<div class="row"><div class="l"><i style="width:10px;height:10px;border-radius:5px;background:${CATS[c]};flex:none"></i><b>${c}</b><span class="mute sm">${['Gehalt',...inc].includes(c)?'Einnahme':c==='Rückerstattung'?'Rückerstattung':''}</span></div>${S.cats[c]?`<button class="chipb" data-dc="${c}" aria-label="Löschen">✕</button>`:''}</div>`).join('')}
+function mgAcc(){sheet(`<div class="row" style="border:0;padding:0"><h2>Konten</h2><button class="chipb" id="sort">Sortieren</button></div>${ordered().map(a=>`<div class="row" data-ea="${a.id}"><div class="l">${ico('',a.type)}<div><b>${a.name}${a.id===S.main?' ★':''}</b><span class="mute sm">${a.type} · ${accountGroup(a)}${a.arch?' · archiviert':''}</span></div></div><b>${fmt(bal(a))}</b></div>`).join('')}<button class="btn" id="na" style="margin-top:10px">Neues Konto</button><button class="btn sec" id="cl">Schliessen</button>`);
+ const m=document.getElementById('modal');m.querySelectorAll('[data-ea]').forEach(r=>r.onclick=()=>editAcc(S.accounts.find(a=>a.id===r.dataset.ea)));m.querySelector('#sort').onclick=()=>mgSort(mgAcc);m.querySelector('#na').onclick=()=>editAcc();m.querySelector('#cl').onclick=close}
+function mgCat(){const inc=S.incCats||[];sheet(`<h2>Kategorien</h2>${Object.keys(CATS).map(c=>`<div class="row"><div class="l">${ico(c)}<b>${esc(c)}</b><span class="mute sm">${['Gehalt',...inc].includes(c)?'Einnahme':c==='Rückerstattung'?'Rückerstattung':''}</span></div>${S.cats[c]?`<button class="chipb" data-dc="${esc(c)}" aria-label="Löschen">✕</button>`:''}</div>`).join('')}
  <input class="f" id="cn" placeholder="Neue Kategorie" style="margin-top:10px"><select id="ck"><option value="exp">Ausgabe</option><option value="inc">Einnahme</option></select><button class="btn" id="ca">Hinzufügen</button><button class="btn sec" id="cl">Schliessen</button>`);
  const m=document.getElementById('modal');m.querySelector('#cl').onclick=close;
  m.querySelector('#ca').onclick=()=>{const nm=m.querySelector('#cn').value.trim().replace(/[<>&"]/g,'');if(!nm){toast('Bitte einen Namen eingeben');return}if(CATS[nm]){toast('Diese Kategorie gibt es schon');return}

@@ -148,6 +148,26 @@ for (const v of ['home','tx','acc','bud','goals','more','fc']) { view = v; rende
   const o = (h.match(/<div[\\s>]/g) || []).length, c = (h.match(/<\\/div>/g) || []).length; ok('balanced div tags on ' + v, o === c, o + '/' + c);
   const ids = [...h.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); ok('no duplicate ids on ' + v, ids.length === new Set(ids).size); }
 `;
+const accountTests = `
+{
+ const oldS=S,oldView=view,oldOrder=S.order;
+ try {
+  const payment=S.accounts.find(a=>a.type==='Konto'),savings=S.accounts.find(a=>a.type==='Sparen');
+  ok('legacy account types receive automatic groups',accountGroup(payment)==='Zahlungskonto'&&accountGroup(savings)==='Sparkonto');
+  payment.group='Sparkonto';ok('account group can override automatic classification',accountGroup(payment)==='Sparkonto');
+  delete payment.group;
+  S.order=[savings.id,payment.id];ok('account ordering is applied',ordered()[0].id===savings.id);
+  view='acc';render();const accHtml=document.getElementById('app').innerHTML;
+  ok('accounts screen separates payment and savings groups',accHtml.includes('Zahlungskonten')&&accHtml.includes('Sparkonten'));
+  ok('account and category icons render as SVG',accHtml.includes('<svg viewBox="0 0 24 24"')&&ico('Essen').includes('<svg'));
+  mgAcc();const managerHtml=document.getElementById('modal').innerHTML;
+  ok('account settings expose sorting',managerHtml.includes('id="sort"')&&managerHtml.includes('Zahlungskonto'));
+  editAcc(payment);const editorHtml=document.getElementById('modal').innerHTML;
+  ok('account editor exposes group selection and automatic mode',editorHtml.includes('id="ag"')&&editorHtml.includes('Automatisch'));
+ } catch(e) { ok('account groups, icons and sorting tests run',false,e.message) }
+ finally { S=oldS;view=oldView;if(oldOrder===undefined)delete S.order;else S.order=oldOrder;render() }
+}
+`;
 const importTests = `
 {
  const oldS=S, oldCats={...CATS}, oldView=view;
@@ -185,7 +205,7 @@ const importTests = `
  finally {S=oldS;Object.keys(CATS).forEach(k=>delete CATS[k]);Object.assign(CATS,oldCats);view=oldView;BC=null;BK='';}
 }
 `;
-try { vm.runInContext(script + '\n' + (tests + edge + fuzz + importTests).replace(/\bok\(/g, '__ok('), Object.assign(sandbox, { __ok: ok })); } catch (e) { console.log('FAIL runtime ' + e.stack.split('\n').slice(0, 3).join(' | ')); fails++; }
+try { vm.runInContext(script + '\n' + (tests + edge + fuzz + accountTests + importTests).replace(/\bok\(/g, '__ok('), Object.assign(sandbox, { __ok: ok })); } catch (e) { console.log('FAIL runtime ' + e.stack.split('\n').slice(0, 3).join(' | ')); fails++; }
 { const css = html.match(/<style>([\s\S]*?)<\/style>/)[1]; const used = new Set(); for (const m of html.matchAll(/class=\\?"([^"\\]+)\\?"/g)) m[1].split(/\s+/).forEach(c => { if (/^[a-z][a-z0-9-]*$/.test(c)) used.add(c) });
   const missing = [...used].filter(c => !new RegExp('[.]' + c + '(?![a-z0-9-])').test(css) && !['sec','on','l1','l2','pos','neg','sm','mute'].includes(c)); ok('every used CSS class has a rule', missing.length === 0, missing.join(',')); }
 console.log(fails ? `\n${fails} test(s) failed` : '\nAll tests passed');
