@@ -148,7 +148,44 @@ for (const v of ['home','tx','acc','bud','goals','more','fc']) { view = v; rende
   const o = (h.match(/<div[\\s>]/g) || []).length, c = (h.match(/<\\/div>/g) || []).length; ok('balanced div tags on ' + v, o === c, o + '/' + c);
   const ids = [...h.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); ok('no duplicate ids on ' + v, ids.length === new Set(ids).size); }
 `;
-try { vm.runInContext(script + '\n' + (tests + edge + fuzz).replace(/\bok\(/g, '__ok('), Object.assign(sandbox, { __ok: ok })); } catch (e) { console.log('FAIL runtime ' + e.stack.split('\n').slice(0, 3).join(' | ')); fails++; }
+const importTests = `
+{
+ const oldS=S, oldCats={...CATS}, oldView=view;
+ try {
+  view='more';render();ok('MoneyControl importer is available in data settings',document.getElementById('app').innerHTML.includes('id="impmc"')&&document.getElementById('app').innerHTML.includes('id="mccsvf"'));
+  const fields=['Datum','Typ','Betrag','Währung','Kategorie','Person','Konto','Gegenkonto','Gruppe','Notiz'];
+  const data=[
+   ['02.01.24','Ausgaben','-12.50','CHF','Food','','Checking','','',''],
+   ['03.01.24','Einnahmen','50.00','CHF','Salary','','Checking','','','Bonus; "annual"\\nsecond line'],
+   ['04.01.24','Umbuchung','20.00','CHF','','','Checking','Savings','',''],
+   ['05.01.24','Ausgaben','-1.00','CHF','','','','','',''],
+   ['06.01.24','Ausgaben','-2.00','CHF','Shared','','Checking','','',''],
+   ['07.01.24','Einnahmen','2.00','CHF','Shared','','Checking','','',''],
+   ['02.01.24','Ausgaben','-12.50','CHF','Food','','Checking','','','']
+  ];
+  const csv=[fields,...data].map(row=>row.map(x=>'"'+x.replace(/"/g,'""')+'"').join(';')).join('\\r\\n');
+  const records=parseMoneyControlCsv(csv);
+  ok('MoneyControl CSV parses quoted fields and embedded newlines',records.length===7&&records[1].note==='Bonus; "annual"\\nsecond line');
+  ok('MoneyControl CSV normalizes dates and signed CHF amounts',records[0].date==='2024-01-02'&&records[0].amt===-1250&&records[2].amt===-2000);
+  ok('MoneyControl CSV assigns missing account and category fallbacks',records[3].account==='Nicht zugeordnet (MoneyControl)'&&records[3].category==='Sonstiges');
+  const reservedCategory=moneyControlImportPlan(parseMoneyControlCsv(csv.replace('Food','Rückerstattung')),emptyMoneyControlState(),'replace');
+  ok('MoneyControl import preserves expense categories reserved for income',reservedCategory.rows.some(t=>t.cat==='Rückerstattung (Ausgabe)'));
+  S=emptyMoneyControlState();
+  const first=applyMoneyControlImport(records,'merge');
+  ok('MoneyControl import creates accounts, categories and every transaction',first.imported===7&&S.accounts.length===3&&S.tx.length===7&&S.incCats.includes('Salary'));
+  ok('MoneyControl import separates custom income and expense categories',S.tx.some(t=>t.cat==='Shared (Ausgabe)')&&S.tx.some(t=>t.cat==='Shared (Einnahme)'));
+  const second=applyMoneyControlImport(records,'merge');
+  ok('MoneyControl re-import skips only exact existing duplicates',second.imported===0&&second.duplicates===7&&S.tx.length===7);
+  S.accounts.push({id:'old',name:'Old account',type:'Konto',bal0:0,cats:[]});
+  const replaced=applyMoneyControlImport(records,'replace');
+  ok('MoneyControl replace mode removes prior app data and imports all rows',replaced.imported===7&&S.tx.length===7&&!S.accounts.some(a=>a.name==='Old account'));
+  let rejected=false;try{parseMoneyControlCsv(csv.replace('CHF','EUR'))}catch(e){rejected=/ungültige Zeile/.test(e.message)}
+  ok('MoneyControl importer rejects unsupported currencies without partial import',rejected);
+ } catch(e) { ok('MoneyControl import tests run',false,e.message) }
+ finally {S=oldS;Object.keys(CATS).forEach(k=>delete CATS[k]);Object.assign(CATS,oldCats);view=oldView;BC=null;BK='';}
+}
+`;
+try { vm.runInContext(script + '\n' + (tests + edge + fuzz + importTests).replace(/\bok\(/g, '__ok('), Object.assign(sandbox, { __ok: ok })); } catch (e) { console.log('FAIL runtime ' + e.stack.split('\n').slice(0, 3).join(' | ')); fails++; }
 { const css = html.match(/<style>([\s\S]*?)<\/style>/)[1]; const used = new Set(); for (const m of html.matchAll(/class=\\?"([^"\\]+)\\?"/g)) m[1].split(/\s+/).forEach(c => { if (/^[a-z][a-z0-9-]*$/.test(c)) used.add(c) });
   const missing = [...used].filter(c => !new RegExp('[.]' + c + '(?![a-z0-9-])').test(css) && !['sec','on','l1','l2','pos','neg','sm','mute'].includes(c)); ok('every used CSS class has a rule', missing.length === 0, missing.join(',')); }
 console.log(fails ? `\n${fails} test(s) failed` : '\nAll tests passed');

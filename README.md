@@ -26,18 +26,27 @@ The first launch contains fictional demo accounts and transactions so you can ex
 
 The booking period starts on the 19th by default and can be changed in **Mehr**. Transfers are excluded from income and expense totals. The app supports CHF only; it does not connect to banks or send background push notifications when closed.
 
-## CSV export, CSV import and backups
+## CSV import, export and backups
 
-**CSV import is not implemented.** The app can export transactions to CSV, but it cannot import a bank's CSV file. The CSV export is under **Mehr → Daten → Buchungen als CSV exportieren**. It contains bookings only (not accounts, budgets, goals or receipts); fields are separated by semicolons, use Swiss-style dates and decimal commas, and include a UTF-8 BOM for spreadsheet compatibility.
+To import the semicolon-separated CSV exported by MoneyControl, open **Mehr → Daten → MoneyControl-CSV importieren** and choose the `.csv` file. The app reads it locally in your browser, validates all rows before changing data, then shows a summary. The supported export has CHF amounts and the MoneyControl transaction types **Ausgaben**, **Einnahmen** and **Umbuchung**.
 
-To move data between copies of this app, use its JSON backup instead:
+Choose one of the two import modes:
+
+- **Zusammenführen:** keep current data, add the CSV transactions, create missing accounts/categories, and skip exact transactions already present. You can safely re-import the same export without adding it again.
+- **Vorhandene Daten ersetzen:** replace the app's saved financial data and forecast settings with the import. Use this when moving from another app; export a JSON backup first if you need the current data.
+
+The CSV does not contain account types or opening balances. Newly created accounts therefore start as **Konto** with CHF 0.00. After import, go to **Mehr → Konten verwalten** to set account types and the main account, then use **Saldo abgleichen** to match each account to its current bank balance. Rows without an account are assigned to **Nicht zugeordnet (MoneyControl)**; expenses without a category are assigned to **Sonstiges**. The importer rejects unsupported currencies, invalid rows and incomplete transfers instead of partially importing the file.
+
+The existing **Buchungen als CSV exportieren** action exports transactions only (not accounts, budgets, goals or receipts). Its fields are separated by semicolons, use Swiss-style dates and decimal commas, and include a UTF-8 BOM for spreadsheet compatibility.
+
+JSON backups are another way to move data between copies of this app:
 
 1. On the source device, open **Mehr → Daten → JSON-Backup exportieren** and save `budget-backup.json`.
 2. Transfer that file securely to the destination device.
 3. Open the app there, choose **Mehr → Daten → Backup wiederherstellen**, and select the JSON file.
 4. Confirm the replacement. **Restoring replaces the destination app data**, so export a backup of that device first if it has anything you need to keep.
 
-The JSON backup does not include the receipt files themselves. A bank CSV cannot be selected in **Backup wiederherstellen**; a proper importer with column mapping, preview and duplicate detection would need to be added before bank statements can be imported safely.
+The JSON backup does not include the receipt files themselves. **Backup wiederherstellen** accepts app-generated JSON backups; use the separate MoneyControl importer for the supported CSV format.
 
 ## Devices, users and privacy
 

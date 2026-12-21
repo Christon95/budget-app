@@ -160,6 +160,7 @@ select:focus,input.f:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0
 <div id="modal"></div><div id="toast" hidden></div>
 <script>
 const CATS={Lebensmittel:'#2f7d5b',Essen:'#c9822b',Haushalt:'#8a6d3b',Wohnen:'#1f5c4a',Transport:'#3b6ea5',Auto:'#4f5d9c',Versicherung:'#7a5aa6',Krankenkasse:'#a05a9c',Gesundheit:'#c25b5b',Kinder:'#e0a030',Shopping:'#b3487a',Freizeit:'#2a9d8f',Reisen:'#2a7fb0',Abos:'#8a8f3c',Steuern:'#6b7280',Geschenke:'#d46a8a',Hochzeit:'#b08968',Sonstiges:'#7d8791',Gehalt:'#2f7d5b','Rückerstattung':'#5f9ea0'};
+const BASE_CATS={...CATS};
 const INC=['Gehalt','Geschenke','Sonstiges'],incs=()=>[...INC,...(S.incCats||[])],expc=()=>Object.keys(CATS).filter(k=>!['Gehalt','Rückerstattung',...(S.incCats||[])].includes(k));
 const SAVE=['Sparen','Rücklage','Vorsorge','Invest','Immobilie','Hypothek'],SPEND=['Konto','Bargeld','Kreditkarte'],PAL=['#c2410c','#0e7490','#6d28d9','#be185d','#4d7c0f','#a16207','#0369a1','#9f1239'];
 const fmt=c=>{const n=Math.abs(c)/100;return(c<0?'−':'')+'CHF '+n.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2})};
@@ -283,6 +284,110 @@ function saveFile(name,data,type){return(async()=>{try{const d=window.claude&&aw
 function csvExport(){const nm=id=>(S.accounts.find(a=>a.id===id)||{name:''}).name,q=v=>'"'+String(v).replace(/"/g,'""')+'"';const rows=[['Datum','Konto','Typ','Kategorie','Beschreibung','Betrag CHF','Gegenkonto'].join(';')];
  [...S.tx].sort((a,b)=>a.date.localeCompare(b.date)).forEach(t=>rows.push([fmtD(t.date),q(nm(t.acc)),t.type,q(t.cat||''),q(t.desc||''),(t.amt/100).toFixed(2).replace('.',','),q(t.to?nm(t.to):'')].join(';')));
  saveFile('buchungen.csv','\ufeff'+rows.join('\r\n'),'text/csv')}
+function parseDelimitedCsv(text,delimiter=';'){
+ const rows=[];let row=[],field='',quoted=false;
+ for(let i=0;i<text.length;i++){const c=text[i];
+  if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c;continue}
+  if(c==='"'&&!field){quoted=true;continue}
+  if(c===delimiter){row.push(field);field='';continue}
+  if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(field);rows.push(row);row=[];field='';continue}
+  field+=c
+ }
+ if(quoted)throw new Error('CSV enthält ein nicht geschlossenes Anführungszeichen.');
+ if(field||row.length){row.push(field);rows.push(row)}
+ return rows
+}
+function moneyControlDate(value){
+ const m=String(value).trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/);if(!m)throw new Error('Datum muss im Format TT.MM.JJ sein');
+ const day=+m[1],month=+m[2],rawYear=+m[3],year=m[3].length===2?(rawYear>=70?1900+rawYear:2000+rawYear):rawYear,d=new Date(Date.UTC(year,month-1,day));
+ if(d.getUTCFullYear()!==year||d.getUTCMonth()!==month-1||d.getUTCDate()!==day)throw new Error('Datum ist ungültig');
+ return year+'-'+pad(month)+'-'+pad(day)
+}
+function moneyControlCents(value){
+ let s=String(value).trim().normalize('NFKC').replace(/[\s\u00a0\u202f'’]/g,'');const sign=s[0]==='-'?-1:1;
+ if(s[0]==='-'||s[0]==='+')s=s.slice(1);
+ const sep=Math.max(s.lastIndexOf('.'),s.lastIndexOf(',')),whole=sep<0?s:s.slice(0,sep).replace(/[.,]/g,''),fraction=sep<0?'':s.slice(sep+1).replace(/[.,]/g,'');
+ if(!/^\d+$/.test(whole)||!(/^\d{1,2}$/.test(fraction)||fraction===''))throw new Error('Betrag ist ungültig');
+ const cents=Number(whole)*100+Number((fraction||'').padEnd(2,'0'));if(!Number.isSafeInteger(cents))throw new Error('Betrag ist zu gross');
+ return sign*cents
+}
+function cleanMoneyControlLabel(value){return String(value||'').normalize('NFKC').trim().replace(/[<>&"]/g,'')}
+function moneyControlKey(value){return String(value||'').normalize('NFKC').trim().toLocaleLowerCase('de-CH')}
+function parseMoneyControlCsv(text){
+ const table=parseDelimitedCsv(String(text).replace(/^\uFEFF/,''));if(!table.length)throw new Error('CSV-Datei ist leer.');
+ const headers=table.shift().map(x=>x.trim()),index=new Map();
+ headers.forEach((h,i)=>{if(index.has(h))throw new Error('CSV enthält doppelte Spaltennamen.');index.set(h,i)});
+ const required=['Datum','Typ','Betrag','Währung','Konto','Gegenkonto'],missing=required.filter(x=>!index.has(x));
+ if(missing.length)throw new Error('Kein unterstützter MoneyControl-Export. Fehlende Spalten: '+missing.join(', '));
+ const kinds={ausgaben:'exp',einnahmen:'inc',umbuchung:'tr'},records=[],errors=[];
+ for(let i=0;i<table.length;i++){
+  const cells=table[i],rowNo=i+2;if(cells.every(x=>!x.trim()))continue;
+  if(cells.length!==headers.length){errors.push(`Zeile ${rowNo}: ${cells.length} statt ${headers.length} Spalten.`);continue}
+  const value=name=>(cells[index.get(name)]||'').trim(),rawType=value('Typ').toLocaleLowerCase('de-CH'),type=kinds[rawType],reasons=[];
+  if(!type)reasons.push('unbekannter Typ');
+  let date,amount;
+  try{date=moneyControlDate(value('Datum'))}catch(e){reasons.push('ungültiges Datum')}
+  try{amount=moneyControlCents(value('Betrag'))}catch(e){reasons.push('ungültiger Betrag')}
+  if(value('Währung').toUpperCase()!=='CHF')reasons.push('nur CHF wird unterstützt');
+  if(amount===0)reasons.push('Betrag darf nicht null sein');
+  let category=cleanMoneyControlLabel(value('Kategorie')),account=cleanMoneyControlLabel(value('Konto')),counter=cleanMoneyControlLabel(value('Gegenkonto'));
+  const missingAccount=!account,missingCategory=!category;
+  if(!account)account='Nicht zugeordnet (MoneyControl)';
+  if(type==='tr'&&!counter)reasons.push('Umbuchung benötigt ein Gegenkonto');
+  if(type==='tr'&&counter&&moneyControlKey(account)===moneyControlKey(counter))reasons.push('Umbuchung hat dasselbe Quell- und Gegenkonto');
+  if(type!=='tr'&&!category)category='Sonstiges';
+  if(category&&['__proto__','prototype','constructor'].includes(category.toLocaleLowerCase('de-CH')))reasons.push('ungültiger Kategoriename');
+  if(reasons.length){errors.push(`Zeile ${rowNo}: ${reasons.join(', ')}.`);continue}
+  records.push({date,type,amt:type==='inc'?Math.abs(amount):-Math.abs(amount),category:type==='tr'?'':category,account,to:type==='tr'?counter:'',note:index.has('Notiz')?value('Notiz'): '',missingAccount,missingCategory})
+ }
+ if(errors.length){const e=new Error(`CSV enthält ${errors.length} ungültige Zeile(n). Es wurde nichts importiert.`);e.details=errors.slice(0,8);throw e}
+ if(!records.length)throw new Error('CSV enthält keine Buchungen zum Importieren.');
+ return records
+}
+function emptyMoneyControlState(){return{accounts:[],tx:[],budgets:{},goals:[],bills:[],income:{amt:0,day:25},dismissed:[],cats:{},incCats:[],pd:19,stmts:[]}}
+function moneyControlImportPlan(records,state,mode='merge'){
+ const categorySource=mode==='replace'?BASE_CATS:CATS,categoryPool=new Set([...Object.keys(categorySource),...Object.keys(state.cats||{})]),incomePool=new Set([...INC,...(state.incCats||[])]),expensePool=new Set(Object.keys(categorySource).filter(k=>!['Gehalt','Rückerstattung',...(state.incCats||[])].includes(k)));
+ const kindsByCategory=new Map();records.forEach(r=>{if(r.category){if(!kindsByCategory.has(r.category))kindsByCategory.set(r.category,new Set());kindsByCategory.get(r.category).add(r.type)}});
+ const reserved=new Set([...categoryPool].map(moneyControlKey)),knownCategories=new Map([...categoryPool].map(x=>[moneyControlKey(x),x])),categoryMap=new Map(),newCategoryName=(name,kind)=>{const base=`${name} (${kind})`,key=moneyControlKey(base);if(knownCategories.has(key))return knownCategories.get(key);let next=base,n=2;while(reserved.has(moneyControlKey(next)))next=`${base} ${n++}`;reserved.add(moneyControlKey(next));knownCategories.set(moneyControlKey(next),next);return next};
+ for(const [name,kinds] of kindsByCategory){
+  let exp=name,inc=name;const hasExp=kinds.has('exp'),hasInc=kinds.has('inc'),isExp=expensePool.has(name),isInc=incomePool.has(name);
+  if(hasExp&&hasInc){if(isExp&&!isInc)inc=newCategoryName(name,'Einnahme');else if(isInc&&!isExp)exp=newCategoryName(name,'Ausgabe');else if(!isExp&&!isInc){exp=newCategoryName(name,'Ausgabe');inc=newCategoryName(name,'Einnahme')}}
+  else if(hasInc&&isExp&&!isInc)inc=newCategoryName(name,'Einnahme');
+  else if(hasExp&&isInc&&!isExp)exp=newCategoryName(name,'Ausgabe');
+  else if(hasExp&&!isExp&&categoryPool.has(name))exp=newCategoryName(name,'Ausgabe');
+  categoryMap.set('exp\u001f'+name,exp);categoryMap.set('inc\u001f'+name,inc)
+ }
+ const existingNames=new Map((state.accounts||[]).map(a=>[moneyControlKey(a.name),a.name])),accountNames=new Map(),resolveAccount=name=>{const key=moneyControlKey(name);if(existingNames.has(key))return existingNames.get(key);if(!accountNames.has(key))accountNames.set(key,name);return accountNames.get(key)};
+ const rows=records.map(r=>{const category=r.type==='tr'?'':categoryMap.get(r.type+'\u001f'+r.category)||r.category,account=resolveAccount(r.account),to=r.type==='tr'?resolveAccount(r.to):'',desc=r.note|| (r.type==='tr'?'Transfer':category);return{date:r.date,type:r.type,amt:r.amt,cat:category,desc,account,to}});
+ const accountNamesList=[...new Set(rows.flatMap(r=>r.to?[r.account,r.to]:[r.account]))],categoryNames=[...new Set(rows.map(r=>r.cat).filter(Boolean))],currentCats=new Set([...Object.keys(categorySource),...Object.keys(state.cats||{})]),categoriesToCreate=categoryNames.filter(x=>!currentCats.has(x)),incomeCategoryNames=[...new Set(rows.filter(r=>r.type==='inc').map(r=>r.cat).filter(x=>x&&!INC.includes(x)))];
+ const accountId=new Map((state.accounts||[]).map(a=>[a.id,a.name])),fingerprint=(t,account,to)=>JSON.stringify([t.date,t.type,t.amt,moneyControlKey(t.cat),moneyControlKey(t.desc),moneyControlKey(account),moneyControlKey(to)]);
+ const counts=new Map();if(mode==='merge')(state.tx||[]).forEach(t=>{const key=fingerprint(t,accountId.get(t.acc)||'',accountId.get(t.to)||'');counts.set(key,(counts.get(key)||0)+1)});
+ let duplicates=0;const toAdd=[];for(const r of rows){const key=fingerprint(r,r.account,r.to),count=counts.get(key)||0;if(mode==='merge'&&count){counts.set(key,count-1);duplicates++}else toAdd.push(r)}
+ return{rows,toAdd,duplicates,accountNames:accountNamesList,newAccounts:accountNamesList.filter(x=>!existingNames.has(moneyControlKey(x))),categoryNames,categoriesToCreate,incomeCategoryNames,missingAccounts:records.filter(r=>r.missingAccount).length,missingCategories:records.filter(r=>r.missingCategory&&r.type!=='tr').length}
+}
+function applyMoneyControlImport(records,mode){
+ if(mode==='replace'){S=emptyMoneyControlState();Object.keys(CATS).forEach(k=>delete CATS[k]);Object.assign(CATS,BASE_CATS)}
+ ensure();const plan=moneyControlImportPlan(records,S,mode),ids=new Map(S.accounts.map(a=>[moneyControlKey(a.name),a.id]));
+ for(const name of plan.accountNames){const key=moneyControlKey(name);if(!ids.has(key)){const id='a'+uid();S.accounts.push({id,name,type:'Konto',bal0:0,cats:[]});ids.set(key,id)}}
+ for(const name of plan.categoryNames){if(!Object.prototype.hasOwnProperty.call(CATS,name)){const color=PAL[Object.keys(CATS).length%PAL.length];CATS[name]=color;S.cats[name]=color}else if(!Object.prototype.hasOwnProperty.call(BASE_CATS,name)&&!Object.prototype.hasOwnProperty.call(S.cats,name))S.cats[name]=CATS[name]}
+ for(const name of plan.incomeCategoryNames)if(!S.incCats.includes(name))S.incCats.push(name);
+ for(const r of plan.toAdd){const t={id:uid(),date:r.date,amt:r.amt,type:r.type,cat:r.cat,desc:r.desc,acc:ids.get(moneyControlKey(r.account))};if(r.type==='tr')t.to=ids.get(moneyControlKey(r.to));S.tx.push(t)}
+ ensure();BC=null;BK='';save();return{imported:plan.toAdd.length,duplicates:plan.duplicates,accounts:plan.newAccounts.length,categories:plan.categoriesToCreate.length}
+}
+function showMoneyControlImportError(error){
+ const details=(error.details||[]).map(x=>`<div class="row">${esc(x)}</div>`).join('');
+ sheet(`<h2>CSV konnte nicht importiert werden</h2><div class="mute sm">${esc(error.message||'Datei konnte nicht verarbeitet werden.')}</div>${details}<button class="btn sec" id="mc-close">Schliessen</button>`);
+ document.getElementById('mc-close').onclick=close
+}
+function showMoneyControlImportPreview(records){
+ const merge=moneyControlImportPlan(records,S,'merge'),replace=moneyControlImportPlan(records,emptyMoneyControlState(),'replace');
+ sheet(`<h2>MoneyControl-Import</h2><div class="row"><span>Buchungen in der Datei</span><b>${records.length}</b></div><div class="row"><span>Konten erkannt</span><b>${replace.accountNames.length}</b></div><div class="row"><span>Kategorien erkannt</span><b>${replace.categoryNames.length}</b></div><div class="row"><span>Duplikate beim Zusammenführen</span><b>${merge.duplicates}</b></div>
+ <div class="al l1">Der Export enthält keine Kontotypen oder Anfangssalden. Neue Konten werden als «Konto» mit CHF 0.00 angelegt. Prüfe Kontotypen und Hauptkonto; gleiche danach die Salden mit «Saldo abgleichen» an den aktuellen Bankstand an.</div>${merge.missingAccounts?`<div class="al l1">${merge.missingAccounts} Buchung(en) ohne Konto werden «Nicht zugeordnet (MoneyControl)» zugewiesen.</div>`:''}${merge.missingCategories?`<div class="al l1">${merge.missingCategories} Buchung(en) ohne Kategorie erhalten «Sonstiges».</div>`:''}
+ <button class="btn" id="mc-merge">Zusammenführen, vorhandene Daten behalten</button><button class="btn sec" id="mc-replace">Vorhandene Daten ersetzen</button><button class="btn sec" id="mc-cancel">Abbrechen</button>`);
+ const m=document.getElementById('modal');m.querySelector('#mc-cancel').onclick=close;
+ m.querySelector('#mc-merge').onclick=()=>{const result=applyMoneyControlImport(records,'merge');close();render();toast(`${result.imported} Buchungen importiert; ${result.duplicates} Duplikate übersprungen.`)};
+ m.querySelector('#mc-replace').onclick=()=>{if(!confirm('Alle gespeicherten Finanzdaten und Prognoseeinstellungen werden ersetzt. Exportiere zuerst ein JSON-Backup. Fortfahren?'))return;const result=applyMoneyControlImport(records,'replace');close();render();toast(`${result.imported} Buchungen importiert.`)}
+}
 const IC={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',tx:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',acc:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>',bud:'<path d="M12 3v9h9"/><path d="M20 15a9 9 0 11-11-11"/>',goals:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'};
 function home(){
  const ass=S.accounts.filter(a=>!liab(a)).reduce((s,a)=>s+bal(a),0),li=-S.accounts.filter(liab).reduce((s,a)=>s+bal(a),0),nw=ass-li;
@@ -405,7 +510,7 @@ function more(){const F=forecast();return`<h3 class="sec">Verwalten</h3><div cla
  <h3 class="sec">Wiederkehrende Zahlungen</h3><div class="card" style="margin-bottom:12px">${S.bills.map((b,i)=>`<div class="row"><div class="l">${ico(b.cat)}<div><b>${b.name}</b><span class="mute sm">monatlich um den ${b.day}.</span></div></div><span><b>${fmt(b.amt)}</b> <button class="chipb" data-rmb="${i}" aria-label="Entfernen">✕</button></span></div>`).join('')||'<div class="mute">Noch keine. Erkannte Zahlungen werden dir auf dem Home-Tab vorgeschlagen.</div>'}<div class="mute sm" style="margin-top:6px">Summe ${fmt(S.bills.reduce((s,b)=>s+b.amt,0))} pro Monat</div></div>
  <h3 class="sec">Prognose</h3><div class="card" style="margin-bottom:12px"><div class="sm mute">Erwarteter Überschuss pro Monat (Lohn minus Fixkosten und Ø variable Ausgaben): <b class="${F.mo<0?'neg':'pos'}">${fmt(F.mo)}</b></div>${[3,6,12,24,60].map(n=>`<div class="row"><span>In ${n} Monaten</span><b>${fmt(cash()+F.mo*n)}</b></div>`).join('')}<div class="sm mute">Erwartetes Szenario, lineare Hochrechnung der flüssigen Mittel ohne Zinsen. Schätzung, keine Anlageberatung.</div></div>
  <h3 class="sec">Berichte der letzten 12 Perioden</h3>${reports()}
- <h3 class="sec">Daten</h3><div class="card"><div class="sm mute" id="sync" style="margin-bottom:8px"></div><div class="sm mute" style="margin-bottom:8px">Offline: Buchungen werden zuerst auf diesem Gerät gespeichert und bei Verbindung synchronisiert. Als App-Symbol: in Safari Teilen, dann «Zum Home-Bildschirm».</div><button class="btn sec" id="exp" style="margin:0">JSON-Backup exportieren</button><button class="btn sec" id="expcsv">Buchungen als CSV exportieren</button><button class="btn sec" id="imp">Backup wiederherstellen</button><input type="file" id="impf" accept=".json,application/json" hidden><button class="btn sec" id="theme">Darstellung wechseln</button><button class="btn sec" id="reset">Demo-Daten zurücksetzen</button></div>`}
+ <h3 class="sec">Daten</h3><div class="card"><div class="sm mute" id="sync" style="margin-bottom:8px"></div><div class="sm mute" style="margin-bottom:8px">Offline: Buchungen werden zuerst auf diesem Gerät gespeichert und bei Verbindung synchronisiert. Als App-Symbol: in Safari Teilen, dann «Zum Home-Bildschirm».</div><button class="btn sec" id="exp" style="margin:0">JSON-Backup exportieren</button><button class="btn sec" id="expcsv">Buchungen als CSV exportieren</button><button class="btn sec" id="impmc">MoneyControl-CSV importieren</button><input type="file" id="mccsvf" accept=".csv,text/csv" hidden><button class="btn sec" id="imp">Backup wiederherstellen</button><input type="file" id="impf" accept=".json,application/json" hidden><button class="btn sec" id="theme">Darstellung wechseln</button><button class="btn sec" id="reset">Demo-Daten zurücksetzen</button></div>`}
 const NAV=[['home','Home'],['tx','Buchungen'],['acc','Konten'],['bud','Budgets'],['goals','Ziele'],['more','Mehr']];
 function ensure(){S.income=S.income||{amt:0,day:25};S.bills=S.bills||[];S.goals=S.goals||[];S.budgets=S.budgets||{};S.dismissed=S.dismissed||[];S.accounts=S.accounts||[];S.tx=S.tx||[];for(const k in S.budgets)if(!(S.budgets[k]>0))delete S.budgets[k];S.notif=S.notif||{thr:[50,75,90,100],bills:true,stmt:true,deficit:true,browser:false};S.scn=S.scn||{cons:{inc:-10,exp:15,extra:2000},exp:{inc:0,exp:0,extra:0},opt:{inc:5,exp:-10,extra:0}};S.pd=S.pd||19;S.stmts=S.stmts||[];setPeriod();S.cats=S.cats||{};S.incCats=S.incCats||[];Object.assign(CATS,S.cats);
  if(!S.main||!S.accounts.some(a=>a.id===S.main)){const m=S.accounts.find(a=>a.name==='Girokonto')||S.accounts.find(a=>a.type==='Konto');if(m)S.main=m.id}
@@ -519,10 +624,14 @@ document.addEventListener('input',e=>{if(e.target.id==='q'){txq=e.target.value;c
 document.addEventListener('click',e=>{const id=e.target.id;
  if(id==='exp'){(async()=>{const data=JSON.stringify(S,null,1);try{const d=window.claude&&await window.claude.use('downloads');if(d){await d.save({filename:'budget-backup.json',data});toast('Backup gespeichert');return}}catch(e){}try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='budget-backup.json';a.click();toast('Backup gespeichert')}catch(e){toast('Download nicht möglich')}})()}
  if(id==='expcsv')csvExport();
+ if(id==='impmc')document.getElementById('mccsvf').click();
  if(id==='imp')document.getElementById('impf').click();
  if(id==='theme'){const r=document.documentElement,d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark'}
  if(id==='reset'&&confirm('ACHTUNG: Alle deine echten Daten werden durch Demo-Daten ersetzt. Hast du ein Backup exportiert?')){S=demo();save();render();toast('Demo-Daten zurückgesetzt')}});
-document.addEventListener('change',e=>{if(e.target.id!=='impf')return;const f=e.target.files[0];if(!f)return;f.text().then(x=>{const o=JSON.parse(x);if(!o.accounts||!o.tx)throw 0;if(confirm('Aktuelle Daten durch das Backup ersetzen?')){S=o;save();render();toast('Backup wiederhergestellt')}}).catch(()=>toast('Datei konnte nicht gelesen werden'))});
+document.addEventListener('change',e=>{
+ if(e.target.id==='mccsvf'){const f=e.target.files[0];e.target.value='';if(!f)return;f.text().then(x=>{try{showMoneyControlImportPreview(parseMoneyControlCsv(x))}catch(err){showMoneyControlImportError(err)}}).catch(()=>showMoneyControlImportError(new Error('Datei konnte nicht gelesen werden.')));return}
+ if(e.target.id!=='impf')return;const f=e.target.files[0];if(!f)return;f.text().then(x=>{const o=JSON.parse(x);if(!o.accounts||!o.tx)throw 0;if(confirm('Aktuelle Daten durch das Backup ersetzen?')){S=o;save();render();toast('Backup wiederhergestellt')}}).catch(()=>toast('Datei konnte nicht gelesen werden'))
+});
 document.getElementById('fab').onclick=()=>quick();
 (async()=>{try{ASSETS=await window.claude.use('assets')}catch(e){}if(!ASSETS&&typeof indexedDB!=='undefined')ASSETS=LOCALA;render()})();
 const onl=()=>{document.getElementById('offl').hidden=navigator.onLine!==false;if(navigator.onLine!==false&&COL&&sync==='fehler')push()};

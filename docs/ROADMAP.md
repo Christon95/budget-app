@@ -3,7 +3,7 @@
 Ranked by daily value and effort. All fit the current single-page, offline-first design.
 
 ## High value, low to medium effort
-1. **CSV import in the app** with column mapping, duplicate detection and a preview. Needed for monthly bank exports.
+1. **Broaden CSV import** with column mapping for other banks. MoneyControl CSV import, preview and duplicate detection are now supported.
 2. **Review queue for "Sonstiges"**: step through uncategorised bookings one by one and assign a category, with bulk assign by description. Cleans up reports fast.
 3. **Split bookings**: one receipt, several categories (supermarket plus household items).
 4. **Search filters**: amount range, date range, account, with-receipt only.

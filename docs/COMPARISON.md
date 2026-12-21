@@ -17,7 +17,7 @@ Based on commonly known behaviour of apps such as YNAB, Monarch, Copilot, Finanz
 | Duplicate a booking | Common | Yes |
 | Receipts | Some | Yes |
 | App lock | Yes | Yes: optional PIN |
-| Bank sync (open banking) | Yes | No. Swiss banks lack a free universal API. CSV import is the realistic path |
+| Bank sync (open banking) | Yes | No. MoneyControl CSV import is supported; other bank formats need column mapping |
 | Split transactions | Yes | Not yet |
 | Tags and merchants | Yes | Not yet |
 | Rules for auto-categorising | Yes | Learns from the last booking with the same description. No rule editor yet |
@@ -26,7 +26,7 @@ Based on commonly known behaviour of apps such as YNAB, Monarch, Copilot, Finanz
 | Widgets, Apple Watch | Some | No |
 
 ## Priorities for the next release
-1. CSV import with column mapping and duplicate detection
+1. CSV column mapping for additional bank formats
 2. Split transactions and tags
 3. Rule editor for categories
 4. Budget rollover

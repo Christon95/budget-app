@@ -21,7 +21,7 @@
 | Backup and restore | Done | JSON export and import; receipt files are not included |
 | CSV export | Done | Exports transactions only |
 | Multi-currency, exchange rates | Open | CHF only |
-| CSV import in the app | Open | Not implemented; bank CSV files cannot be imported |
+| CSV import in the app | Done for MoneyControl | Imports CHF transactions, creates missing accounts/categories, previews merge or replace, and skips exact duplicates when merging |
 | Background push, e-mail reminders | Open | Needs a server |
 | Authentication, multi-user | Not in standalone version | No sign-in or shared accounts |
 | Cloud sync between devices | Not in standalone version | Data is per browser/device; use JSON backups to move it manually |
