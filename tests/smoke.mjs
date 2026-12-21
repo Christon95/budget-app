@@ -150,22 +150,39 @@ for (const v of ['home','tx','acc','bud','goals','more','fc']) { view = v; rende
 `;
 const accountTests = `
 {
- const oldS=S,oldView=view,oldOrder=S.order;
+ const oldS=JSON.parse(JSON.stringify(S)),oldCats={...CATS},oldView=view,oldTxf=txf;
  try {
   const payment=S.accounts.find(a=>a.type==='Konto'),savings=S.accounts.find(a=>a.type==='Sparen');
   ok('legacy account types receive automatic groups',accountGroup(payment)==='Zahlungskonto'&&accountGroup(savings)==='Sparkonto');
   payment.group='Sparkonto';ok('account group can override automatic classification',accountGroup(payment)==='Sparkonto');
   delete payment.group;
-  S.order=[savings.id,payment.id];ok('account ordering is applied',ordered()[0].id===savings.id);
+  S.order=[savings.id,payment.id];delete S.accountSort;ok('accounts are alphabetical by default',ordered()[0].name.localeCompare(ordered()[1].name,'de-CH',{sensitivity:'base'})<=0);
+  S.accountSort='manual';ok('individual account ordering is applied',ordered()[0].id===savings.id);
   view='acc';render();const accHtml=document.getElementById('app').innerHTML;
   ok('accounts screen separates payment and savings groups',accHtml.includes('Zahlungskonten')&&accHtml.includes('Sparkonten'));
   ok('account and category icons render as SVG',accHtml.includes('<svg viewBox="0 0 24 24"')&&ico('Essen').includes('<svg'));
-  mgAcc();const managerHtml=document.getElementById('modal').innerHTML;
-  ok('account settings expose sorting',managerHtml.includes('id="sort"')&&managerHtml.includes('Zahlungskonto'));
+  mgAcc();let managerHtml=document.getElementById('modal').innerHTML;
+  ok('account settings expose alphabetical and manual sorting',managerHtml.includes('Alphabetisch')&&managerHtml.includes('Individuell')&&managerHtml.includes('id="sort"'));
   editAcc(payment);const editorHtml=document.getElementById('modal').innerHTML;
-  ok('account editor exposes group selection and automatic mode',editorHtml.includes('id="ag"')&&editorHtml.includes('Automatisch'));
- } catch(e) { ok('account groups, icons and sorting tests run',false,e.message) }
- finally { S=oldS;view=oldView;if(oldOrder===undefined)delete S.order;else S.order=oldOrder;render() }
+  ok('account editor exposes group and Home-header settings',editorHtml.includes('id="ag"')&&editorHtml.includes('id="ah"')&&editorHtml.includes('Automatisch'));
+  S.main=payment.id;S.homeAccounts=[savings.id];view='home';render();const homeHtml=document.getElementById('app').innerHTML,hero=homeHtml.slice(0,homeHtml.indexOf('<div class="grid">'));
+  ok('Home header shows main and selected accounts',hero.includes(payment.name)&&hero.includes(savings.name));
+  ok('Home shows separated account groups',homeHtml.includes('Zahlungskonten')&&homeHtml.includes('Sparkonten'));
+  quick();const entryHtml=document.getElementById('modal').innerHTML;
+  ok('booking amount is keyboard-editable on desktop',entryHtml.includes('id="amt" type="text" inputmode="decimal'));
+  ok('amount entry accepts decimal commas and limits precision',cleanAmountEntry('12,345')==='12.34'&&cleanAmountEntry('-5,20')==='5.20');
+  mgCat();const categoryHtml=document.getElementById('modal').innerHTML;
+  ok('categories are alphabetically sorted and deletable',categoryHtml.indexOf('<b>Abos</b>')<categoryHtml.indexOf('<b>Auto</b>')&&categoryHtml.includes('data-dc='));
+  const usedCategory=S.tx.find(t=>t.cat)?.cat;deleteCategory(usedCategory);ok('used categories cannot be deleted',!!CATS[usedCategory]);
+  const deleteCandidate='Sonstiges';S.tx=S.tx.filter(t=>t.cat!==deleteCandidate);delete S.budgets[deleteCandidate];S.bills=S.bills.filter(b=>b.cat!==deleteCandidate);S.accounts.forEach(a=>a.cats=(a.cats||[]).filter(c=>c!==deleteCandidate));Object.keys(S.rules||{}).forEach(k=>{if(S.rules[k]===deleteCandidate)delete S.rules[k]});txf=deleteCandidate;
+  deleteCategory(deleteCandidate);ensure();ok('deleting an unused default category persists and clears its filter',!CATS[deleteCandidate]&&S.deletedCats.includes(deleteCandidate)&&txf==='Alle');
+  ok('reconciliation does not recreate a deleted default category',recAdj(payment,bal(payment)+100)?.cat==='');
+  const empty={id:'empty-to-delete',name:'Empty',type:'Konto',bal0:0,cats:[]};S.accounts.push(empty);S.homeAccounts.push(empty.id);S.order.push(empty.id);S.main=empty.id;deleteAccount(empty.id);
+  ok('empty accounts can be deleted and main account is reassigned',!S.accounts.some(a=>a.id===empty.id)&&S.main!==empty.id&&!S.homeAccounts.includes(empty.id));
+  const used={id:'used-delete',name:'Used',type:'Konto',bal0:0,cats:[]};S.accounts.push(used);S.tx.push({id:'used-delete-tx',date:TODAY,amt:-100,type:'exp',cat:'Essen',desc:'Used',acc:used.id});deleteAccount(used.id);
+  ok('accounts with transactions are protected from deletion',S.accounts.some(a=>a.id===used.id)&&S.tx.some(t=>t.id==='used-delete-tx'));
+ } catch(e) { ok('account groups, deletion, sorting and entry tests run',false,e.message) }
+ finally { S=oldS;Object.keys(CATS).forEach(k=>delete CATS[k]);Object.assign(CATS,oldCats);view=oldView;txf=oldTxf;BC=null;BK='';render() }
 }
 `;
 const importTests = `

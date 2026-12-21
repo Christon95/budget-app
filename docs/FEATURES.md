@@ -2,10 +2,10 @@
 
 | Area | Status | Notes |
 |---|---|---|
-| Accounts, account groups, sorting, detail page | Done | Create, edit, archive; payment/savings/other display groups; main account; reorder from settings; categories steer the account list in quick-add; minimal SVG icons |
-| Transactions, quick-add, date, edit, delete | Done | Numeric keypad, 3 taps typical |
+| Accounts, account groups, sorting, detail page | Done | Create, edit, archive; safe deletion for empty zero-balance accounts; payment/savings/other display groups; alphabetic default and optional custom order; main and selected Home-header accounts; categories steer the account list in quick-add; minimal SVG icons |
+| Transactions, quick-add, date, edit, delete | Done | On-screen keypad and keyboard-editable amount field, 3 taps typical |
 | Transfers | Done | Neutral for income, expenses and net worth. CHF only |
-| Categories | Done | 18 defaults, custom expense and income categories |
+| Categories | Done | Alphabetically sorted defaults and custom expense/income categories; deletion blocked while bookings use the category and clears related settings |
 | Budgets | Done | Add, change, remove; thresholds 50/75/90/100 configurable |
 | Savings goals | Done | Create, edit, contributions are manual (not linked to transfers) |
 | Recurring payments | Done | Detection from last 6 months with explanation, manual marking |
