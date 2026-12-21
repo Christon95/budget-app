@@ -19,6 +19,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check app
+        run: npm run typecheck
 
       - name: Test app
         run: npm test
@@ -34,15 +41,10 @@ jobs:
             exit 1
           fi
 
+          npm run build
           archive="budget-tracker-${GITHUB_REF_NAME}.zip"
-          mkdir -p dist
-          git archive \
-            --format=zip \
-            --prefix="budget-tracker-${GITHUB_REF_NAME}/" \
-            --output="dist/${archive}" \
-            "$GITHUB_SHA" \
-            README.md index.html manifest.webmanifest sw.js icons
-          echo "archive=dist/${archive}" >> "$GITHUB_OUTPUT"
+          (cd dist && zip -qr "../${archive}" .)
+          echo "archive=${archive}" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
         env:

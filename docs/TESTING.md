@@ -1,6 +1,6 @@
 # Testing
 
-`npm test` runs `tests/smoke.mjs` (no dependencies). It loads the app script into a stubbed DOM with demo data and checks:
+`npm ci` installs the pinned TypeScript and esbuild development tools. `npm run typecheck` checks the source modules; `npm test` bundles the app in memory and runs `tests/smoke.mjs` against a stubbed DOM with demo data. `npm run build` produces the deployable static site under `dist/`. The checks cover:
 
 - every screen renders (home, transactions, accounts, budgets, goals, more, forecast, account detail)
 - transfers do not change income, expenses or net worth

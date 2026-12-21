@@ -4,8 +4,16 @@
   "description": "Personal finance PWA for Switzerland (CHF, German). Static, offline-first, no backend required.",
   "private": true,
   "scripts": {
-    "start": "python3 -m http.server 8080",
+    "start": "npm run build && python3 -m http.server 8080 --directory dist",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
     "test": "node tests/smoke.mjs"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
 }

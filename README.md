@@ -68,23 +68,24 @@ The service worker caches the app shell. Bookings and receipts remain in browser
 
 ## Run locally
 
-Requirements: Node.js 18+ for tests and Python 3 to serve the page. There are no npm dependencies or compilation step.
+Requirements: Node.js 20+ and npm. Install the pinned development tools, then start the local built site:
 
 ```bash
+npm ci
 npm test
 npm start
 ```
 
-Then open <http://localhost:8080>. Do not open `index.html` using `file://`; service workers require a web server.
+`npm start` builds the TypeScript app into `dist/` and serves it at <http://localhost:8080>. Do not open `index.html` using `file://`; service workers require a web server.
 
 ## Build, test and publish
 
-The GitHub Actions workflow in `.github/workflows/static.yml` runs the tests on pull requests and on pushes to `main`. It assembles the static site files, then deploys the built site to GitHub Pages for `main`. In repository **Settings → Pages**, select **GitHub Actions** as the source.
+The GitHub Actions workflow in `.github/workflows/static.yml` installs the locked npm tools, type-checks and tests the application, builds the static site, and deploys `dist/` to GitHub Pages for `main`. Pull requests run the same checks and build. In repository **Settings → Pages**, select **GitHub Actions** as the source.
 
-This is a static app, so its build step stages the HTML, manifest, service worker and icons; there is no bundler or server to compile. To publish a downloadable ZIP release, update the version in `package.json`, bump the cache `VERSION` in `sw.js`, and push a matching `vX.Y.Z` tag. The release workflow runs the tests and attaches the app files to a GitHub Release. `package.json` is used for scripts and versioning; the project is not published as an npm package.
+`npm run typecheck`, `npm test` and `npm run build` can be run separately. To publish a downloadable ZIP release, update the version in `package.json`, bump the cache `VERSION` in `sw.js`, and push a matching `vX.Y.Z` tag. The release workflow runs the checks and attaches the built site files to a GitHub Release. `package.json` is used for scripts, build tools and versioning; the project is not published as an npm package.
 
 ## Architecture notes
 
 For independent users who want a private, offline app on their own devices, the current static PWA is a good fit: it is small, responsive, easy to host and needs no account server. Replacing vanilla JavaScript with a front-end framework would not by itself add cross-device sync or multi-user accounts.
 
-The current implementation keeps most of its UI, styles and application logic in one `index.html`. That is still deployable, but splitting it into modules (and optionally adopting TypeScript with a lightweight bundler) would make future feature work and testing easier. The larger architectural change would be needed only if users should sign in, share budgets or sync data across devices: that requires a backend, authentication, access controls, a database and a plan for offline edits and sync conflicts. The current standalone app does not provide those capabilities.
+The UI is a static `index.html` shell. TypeScript modules under `src/` hold the application, account-ordering and category logic, CSV import parsing, and styles. esbuild bundles those modules into `dist/assets/`; TypeScript checks the extracted domain and import modules before tests and deployment. The legacy DOM-heavy UI entry is marked for incremental type migration, while new isolated logic is type-checked. The `domain` and `import` modules are deliberately independent of the page UI where practical, so they can be unit-tested and extended without editing the application shell. The larger architectural change would be needed only if users should sign in, share budgets or sync data across devices: that requires a backend, authentication, access controls, a database and a plan for offline edits and sync conflicts. The current standalone app does not provide those capabilities.

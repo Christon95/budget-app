@@ -3,9 +3,11 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const appSource = fs.readFileSync(path.join(root, 'src/main.ts'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8');
 let fails = 0;
 const ok = (name, cond, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : ' ' + extra)); if (!cond) fails++; };
 
@@ -13,10 +15,10 @@ const ok = (name, cond, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
 ok('manifest has icons and standalone display', manifest.display === 'standalone' && manifest.icons.length >= 3);
 ok('icons exist', manifest.icons.every(i => fs.existsSync(path.join(root, i.src))));
-ok('service worker registered', html.includes("serviceWorker.register('sw.js')"));
+ok('service worker registered', appSource.includes("navigator.serviceWorker.register('sw.js')"));
 ok('viewport covers notch', html.includes('viewport-fit=cover'));
-ok('mobile overflow fixes present (16px inputs, minmax grid)', html.includes('font-size:16px!important') && html.includes('minmax(0,1fr)'));
-ok('responsive layer present', html.includes('/* responsive layer */') && html.includes('@media(min-width:1100px)'));
+ok('mobile overflow fixes present (16px inputs, minmax grid)', css.includes('font-size:16px!important') && css.includes('minmax(0,1fr)'));
+ok('responsive layer present', css.includes('/* responsive layer */') && css.includes('@media(min-width:1100px)'));
 
 // runtime
 const el = () => ({ innerHTML: '', onclick: null, style: {}, dataset: {}, querySelector: () => el(), querySelectorAll: () => [], value: '', textContent: '', hidden: false });
@@ -28,6 +30,17 @@ const sandbox = {
   prompt: () => null, confirm: () => true, alert() {}, scrollTo() {}
 };
 vm.createContext(sandbox);
+const testBundle = await build({
+  entryPoints: [path.join(root, 'src/main.ts')],
+  bundle: true,
+  write: false,
+  outdir: path.join(root, '.test-build'),
+  format: 'iife',
+  target: 'es2022',
+  define: { __TEST__: 'true' },
+  logLevel: 'silent'
+});
+const script = testBundle.outputFiles.find(file => file.path.endsWith('.js')).text;
 
 // ---- edge cases (test manager pass) ----
 const edge = `
@@ -226,8 +239,11 @@ const importTests = `
  finally {S=oldS;Object.keys(CATS).forEach(k=>delete CATS[k]);Object.assign(CATS,oldCats);view=oldView;BC=null;BK='';}
 }
 `;
-try { vm.runInContext(script + '\n' + (tests + edge + fuzz + accountTests + importTests).replace(/\bok\(/g, '__ok('), Object.assign(sandbox, { __ok: ok })); } catch (e) { console.log('FAIL runtime ' + e.stack.split('\n').slice(0, 3).join(' | ')); fails++; }
-{ const css = html.match(/<style>([\s\S]*?)<\/style>/)[1]; const used = new Set(); for (const m of html.matchAll(/class=\\?"([^"\\]+)\\?"/g)) m[1].split(/\s+/).forEach(c => { if (/^[a-z][a-z0-9-]*$/.test(c)) used.add(c) });
+try {
+  vm.runInContext(script, sandbox);
+  vm.runInContext((tests + edge + fuzz + accountTests + importTests).replace(/\bok\(/g, '__ok('), Object.assign(sandbox, { __ok: ok }));
+} catch (e) { console.log('FAIL runtime ' + e.stack.split('\n').slice(0, 3).join(' | ')); fails++; }
+{ const used = new Set(); for (const m of appSource.matchAll(/class=\\?"([^"\\]+)\\?"/g)) m[1].split(/\s+/).forEach(c => { if (/^[a-z][a-z0-9-]*$/.test(c)) used.add(c) });
   const missing = [...used].filter(c => !new RegExp('[.]' + c + '(?![a-z0-9-])').test(css) && !['sec','on','l1','l2','pos','neg','sm','mute'].includes(c)); ok('every used CSS class has a rule', missing.length === 0, missing.join(',')); }
 console.log(fails ? `\n${fails} test(s) failed` : '\nAll tests passed');
 process.exit(fails ? 1 : 0);

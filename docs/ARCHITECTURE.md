@@ -1,6 +1,12 @@
 # Architecture
 
-- **One static page** (`index.html`): HTML, CSS and vanilla JavaScript, no build step.
+- **Static HTML shell** (`index.html`): semantic document and app mount points; the build adds bundled JavaScript and CSS from `dist/assets/`.
+- **TypeScript app** (`src/main.ts`): UI rendering, event handling, persistence and app initialization. This legacy DOM-heavy entry is being migrated incrementally and is currently excluded from type diagnostics; the isolated modules below are checked.
+- **Domain modules** (`src/domain/`): category configuration and pure account sorting/reordering helpers.
+- **Import module** (`src/import/money-control.ts`): CSV parsing, validation, normalization and import planning, separated from DOM handling.
+- **Styles** (`src/styles.css`): application styles bundled with the app entry.
+- **Build and checks**: esbuild bundles the static site; TypeScript checks modules; Node smoke tests execute the app bundle against a stub DOM and directly test domain/import behavior.
+- **GitHub Actions**: the Pages workflow tests and builds before deployment; the release workflow archives the same built static files.
 - **State**: a single object `S` (accounts, transactions, budgets, goals, bills, card statements, settings), saved to `localStorage` after each change.
 - **Money**: integer Rappen (CHF cents) everywhere, formatted with `Intl` (`de-CH`).
 - **Transactions**: types `exp`, `inc`, `tr` (transfer), `ref` (refund), `adj` (correction). Only `exp`, `ref` and `inc` enter income and expense reports. A transfer stores the source in `acc` and the target in `to`.
