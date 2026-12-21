@@ -18,9 +18,10 @@
 | Receipts | Done | Photo or PDF per transaction. Stored per device (IndexedDB) or in Claude assets |
 | Notifications | Partial | In-app centre plus browser notifications while the app is open |
 | PWA, offline | Done | Manifest, service worker, offline shell, local data |
-| Backup and restore | Done | JSON export and import |
+| Backup and restore | Done | JSON export and import; receipt files are not included |
+| CSV export | Done | Exports transactions only |
 | Multi-currency, exchange rates | Open | CHF only |
-| CSV import in the app | Open | One-off import was done outside the app |
+| CSV import in the app | Open | Not implemented; bank CSV files cannot be imported |
 | Background push, e-mail reminders | Open | Needs a server |
-| Authentication, multi-user | Not planned | Personal single-device use, no backend |
-| Cloud sync between devices | Not in this version | Use JSON backups. The Claude-hosted version syncs through its own storage |
+| Authentication, multi-user | Not in standalone version | No sign-in or shared accounts |
+| Cloud sync between devices | Not in standalone version | Data is per browser/device; use JSON backups to move it manually |
