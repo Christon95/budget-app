@@ -2,7 +2,7 @@
 
 | Area | Status | Notes |
 |---|---|---|
-| Accounts, account groups, sorting, detail page | Done | Create, edit, archive; safe deletion for empty zero-balance accounts; payment/savings/other display groups; alphabetic default and optional custom order; main and selected Home-header accounts; categories steer the account list in quick-add; minimal SVG icons |
+| Accounts, account groups, sorting, detail page | Done | Create, edit, archive; safe deletion for empty zero-balance accounts; payment/savings/other display groups; alphabetic default and optional drag-and-drop custom order (arrow controls also available); main and selected Home-header accounts; categories steer the account list in quick-add; minimal SVG icons |
 | Transactions, quick-add, date, edit, delete | Done | On-screen keypad and keyboard-editable amount field, 3 taps typical |
 | Transfers | Done | Neutral for income, expenses and net worth. CHF only |
 | Categories | Done | Alphabetically sorted defaults and custom expense/income categories; deletion blocked while bookings use the category and clears related settings |

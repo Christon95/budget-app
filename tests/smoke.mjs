@@ -158,11 +158,15 @@ const accountTests = `
   delete payment.group;
   S.order=[savings.id,payment.id];delete S.accountSort;ok('accounts are alphabetical by default',ordered()[0].name.localeCompare(ordered()[1].name,'de-CH',{sensitivity:'base'})<=0);
   S.accountSort='manual';ok('individual account ordering is applied',ordered()[0].id===savings.id);
+  const movable=['first','middle','last'];ok('drag ordering moves an account directly to any position',JSON.stringify(moveAccountOrder(movable,'first','last',true))===JSON.stringify(['middle','last','first']));
+  ok('drag ordering can insert before a target and ignores unknown accounts',JSON.stringify(moveAccountOrder(movable,'last','first',false))===JSON.stringify(['last','first','middle'])&&moveAccountOrder(movable,'missing','first',false)===movable);
   view='acc';render();const accHtml=document.getElementById('app').innerHTML;
   ok('accounts screen separates payment and savings groups',accHtml.includes('Zahlungskonten')&&accHtml.includes('Sparkonten'));
   ok('account and category icons render as SVG',accHtml.includes('<svg viewBox="0 0 24 24"')&&ico('Essen').includes('<svg'));
   mgAcc();let managerHtml=document.getElementById('modal').innerHTML;
   ok('account settings expose alphabetical and manual sorting',managerHtml.includes('Alphabetisch')&&managerHtml.includes('Individuell')&&managerHtml.includes('id="sort"'));
+  mgSort();const sortHtml=document.getElementById('modal').innerHTML;
+  ok('account reorder dialog exposes drag handles and arrow alternatives',sortHtml.includes('data-sort-handle=')&&sortHtml.includes('data-sort-item=')&&sortHtml.includes('data-up=')&&sortHtml.includes('Ziehe ein Konto'));
   editAcc(payment);const editorHtml=document.getElementById('modal').innerHTML;
   ok('account editor exposes group and Home-header settings',editorHtml.includes('id="ag"')&&editorHtml.includes('id="ah"')&&editorHtml.includes('Automatisch'));
   S.main=payment.id;S.homeAccounts=[savings.id];view='home';render();const homeHtml=document.getElementById('app').innerHTML,hero=homeHtml.slice(0,homeHtml.indexOf('<div class="grid">'));
