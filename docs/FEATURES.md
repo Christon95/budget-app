@@ -1,0 +1,26 @@
+# Feature status
+
+| Area | Status | Notes |
+|---|---|---|
+| Accounts, account categories, sorting, detail page | Done | Create, edit, archive; main account; categories steer the account list in quick-add |
+| Transactions, quick-add, date, edit, delete | Done | Numeric keypad, 3 taps typical |
+| Transfers | Done | Neutral for income, expenses and net worth. CHF only |
+| Categories | Done | 18 defaults, custom expense and income categories |
+| Budgets | Done | Add, change, remove; thresholds 50/75/90/100 configurable |
+| Savings goals | Done | Create, edit, contributions are manual (not linked to transfers) |
+| Recurring payments | Done | Detection from last 6 months with explanation, manual marking |
+| Credit card checkout | Done | Statement day per card, Friday rule, open bills, undo |
+| Booking period 19th to 19th | Done | Day configurable |
+| Forecast and scenarios | Done | Three scenarios, 3 to 60 months, editable assumptions |
+| Reconcile, duplicate, undo | Done | Saldo abgleichen, Duplizieren, Rückgängig after delete |
+| App lock | Done | Optional PIN (client-side convenience lock) |
+| Reports | Partial | 12-period income, expenses, balance, net worth. No merchant or year-over-year reports |
+| Receipts | Done | Photo or PDF per transaction. Stored per device (IndexedDB) or in Claude assets |
+| Notifications | Partial | In-app centre plus browser notifications while the app is open |
+| PWA, offline | Done | Manifest, service worker, offline shell, local data |
+| Backup and restore | Done | JSON export and import |
+| Multi-currency, exchange rates | Open | CHF only |
+| CSV import in the app | Open | One-off import was done outside the app |
+| Background push, e-mail reminders | Open | Needs a server |
+| Authentication, multi-user | Not planned | Personal single-device use, no backend |
+| Cloud sync between devices | Not in this version | Use JSON backups. The Claude-hosted version syncs through its own storage |

@@ -1,0 +1,11 @@
+{
+  "name": "budget-tracker",
+  "version": "1.0.0",
+  "description": "Personal finance PWA for Switzerland (CHF, German). Static, offline-first, no backend required.",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node tests/smoke.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
